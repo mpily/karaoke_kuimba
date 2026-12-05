@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Karaoke Kuimba</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root { --bg: #0b0b0f; --bg-soft: #131318; --spotlight: #f2b705; --spotlight-dim: rgba(242,183,5,0.18);
+          --text: #f5f5f0; --dim: #85858f; --border: #232329; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--text); font-family: 'Inter', sans-serif; }
+  body { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; padding: 6vh 5vw; }
+  .glow { position: fixed; top: 38%; left: 50%; width: min(80vw, 900px); height: 320px; transform: translate(-50%, -50%);
+          background: radial-gradient(ellipse at center, var(--spotlight-dim) 0%, transparent 70%); filter: blur(10px); pointer-events: none; }
+  h1 { font-family: 'Fraunces', serif; font-weight: 600; font-size: clamp(36px, 6vw, 64px); margin: 0 0 8px; position: relative; }
+  h1 span { color: var(--spotlight); }
+  .sub { color: var(--dim); margin: 0 0 6vh; position: relative; text-align: center; }
+  .choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 340px)); gap: 22px; justify-content: center; width: 100%; position: relative; }
+  a.card { display: block; text-decoration: none; color: inherit; background: var(--bg-soft); border: 1px solid var(--border);
+           border-radius: 18px; padding: 30px 28px; transition: border-color 0.2s ease, transform 0.2s ease; }
+  a.card:hover, a.card:focus-visible { border-color: var(--spotlight); transform: translateY(-3px); outline: none; }
+  .card .icon { font-size: 34px; margin-bottom: 14px; }
+  .card h2 { font-family: 'Fraunces', serif; font-weight: 600; font-size: 26px; margin: 0 0 8px; }
+  .card p { color: var(--dim); margin: 0; line-height: 1.55; font-size: 14.5px; }
+  .card .status { margin-top: 14px; font-size: 13px; color: var(--spotlight); min-height: 1em; }
+</style>
+</head>
+<body>
+<div class="glow"></div>
+<h1>Karaoke <span>Kuimba</span></h1>
+<p class="sub">Phones are the microphones. This screen is the stage.</p>
+<div class="choices">
+  <a class="card" href="/sing">
+    <div class="icon">🎤</div>
+    <h2>Sing</h2>
+    <p>Pick any song and sing along. Choose a singer to record and score the take.</p>
+  </a>
+  <a class="card" href="/compete">
+    <div class="icon">🏆</div>
+    <h2>Competition</h2>
+    <p>Everyone signs up on their phone and picks songs, then battle it out over solo rounds and shared songs.</p>
+    <div class="status" id="compStatus"></div>
+  </a>
+</div>
+<script>
+  fetch('/api/competition').then(r => r.json()).then(c => {
+    if (!c || c.status === 'finished') return;
+    const what = { signup: 'sign-up is open', picking: 'singers are picking songs', running: 'in progress' }[c.status];
+    document.getElementById('compStatus').textContent = `${c.name}: ${what}`;
+  }).catch(() => {});
+</script>
+</body>
+</html>

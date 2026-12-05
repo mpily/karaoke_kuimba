@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+# song library: database + downloaded/separated audio
+library/
+separated/
+*.mp3
+*.wav
+*.mp4
+*.m4a
+*.webm
+.venv/

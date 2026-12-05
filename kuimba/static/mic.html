@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0b0b0f">
+<title>Mic · Sing Along</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0b0b0f; --bg-soft: #131318; --spotlight: #f2b705; --spotlight-dim: rgba(242,183,5,0.18);
+    --rec: #e5484d; --text: #f5f5f0; --dim: #6b6b75; --border: #232329;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--text); font-family: 'Inter', sans-serif; }
+  body { min-height: 100dvh; display: flex; flex-direction: column; padding: max(20px, env(safe-area-inset-top)) 22px max(20px, env(safe-area-inset-bottom)); }
+  header { display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: var(--dim); }
+  .brand { font-family: 'Fraunces', serif; font-weight: 600; font-size: 18px; color: var(--text); }
+  .brand span { color: var(--spotlight); }
+  .conn { display: flex; align-items: center; gap: 6px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--dim); }
+  .dot.on { background: #3fb950; }
+  main { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: 18px; }
+  .screen { display: none; width: 100%; max-width: 380px; flex-direction: column; align-items: center; gap: 16px; }
+  .screen.active { display: flex; }
+  h1 { font-family: 'Fraunces', serif; font-weight: 600; font-size: 28px; margin: 0; line-height: 1.2; }
+  p { margin: 0; color: var(--dim); font-size: 15px; line-height: 1.5; }
+  input { width: 100%; font: inherit; font-size: 18px; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg-soft); color: var(--text); text-align: center; }
+  input:focus { outline: none; border-color: var(--spotlight); }
+  button.big { width: 100%; font: inherit; font-size: 17px; font-weight: 600; padding: 15px; border: none; border-radius: 12px; background: var(--spotlight); color: #0b0b0f; cursor: pointer; }
+  button.big:disabled { opacity: 0.4; }
+  button.link { background: none; border: none; color: var(--dim); font: inherit; font-size: 13px; text-decoration: underline; cursor: pointer; }
+  .mic-icon { width: 120px; height: 120px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--bg-soft); border: 2px solid var(--border); position: relative; }
+  .mic-icon svg { width: 46px; height: 46px; fill: var(--dim); }
+  .mic-icon.live { border-color: var(--rec); box-shadow: 0 0 0 0 rgba(229,72,77,0.5); animation: ring 1.6s ease-out infinite; }
+  .mic-icon.live svg { fill: var(--rec); }
+  .mic-icon.armed { border-color: var(--spotlight); }
+  .mic-icon.armed svg { fill: var(--spotlight); }
+  @keyframes ring { 0% { box-shadow: 0 0 0 0 rgba(229,72,77,0.45); } 100% { box-shadow: 0 0 0 26px rgba(229,72,77,0); } }
+  .meter { width: 100%; height: 8px; border-radius: 4px; background: var(--bg-soft); overflow: hidden; }
+  .meter div { height: 100%; width: 0%; background: linear-gradient(90deg, #3fb950, var(--spotlight) 70%, var(--rec)); transition: width 0.06s linear; }
+  .timer { font-variant-numeric: tabular-nums; font-size: 34px; font-weight: 600; }
+  .song { font-size: 15px; color: var(--text); }
+  .error { color: #ff8a80; font-size: 14px; min-height: 1em; }
+  .tip { font-size: 13px; color: var(--dim); }
+  .comp { width: 100%; background: var(--bg-soft); border: 1px solid var(--border); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 12px; text-align: left; }
+  .comp .eyebrow { font-size: 11px; text-transform: uppercase; letter-spacing: .12em; color: var(--spotlight); font-weight: 600; }
+  .comp h2 { margin: 0; font-family: 'Fraunces', serif; font-weight: 600; font-size: 21px; }
+  .comp p { font-size: 14px; }
+  .songs { display: flex; flex-direction: column; gap: 6px; max-height: 42vh; overflow-y: auto; }
+  .songs label { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); font-size: 15px; cursor: pointer; }
+  .songs label.on { border-color: var(--spotlight); }
+  .songs label small { color: var(--dim); display: block; font-size: 12.5px; }
+  .songs input { width: 20px; height: 20px; accent-color: var(--spotlight); flex: none; }
+  .songs .n { margin-left: auto; color: var(--spotlight); font-weight: 600; }
+  .comp .saved { font-size: 13px; color: #7bd88f; min-height: 1em; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">Sing<span>Along</span> mic</div>
+  <div class="conn"><span class="dot" id="connDot"></span><span id="connText">offline</span></div>
+</header>
+
+<main>
+  <!-- 1. registration -->
+  <section class="screen" id="joinScreen">
+    <h1>Who's singing?</h1>
+    <p>Your name shows on the stage and your scores are kept under it.</p>
+    <input id="nameInput" maxlength="40" autocomplete="nickname" placeholder="Your name">
+    <button class="big" id="joinBtn">Join &amp; allow microphone</button>
+    <div class="error" id="joinError"></div>
+  </section>
+
+  <!-- 2. waiting -->
+  <section class="screen" id="waitScreen">
+    <div class="mic-icon" id="waitIcon"><svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg></div>
+    <h1 id="helloName"></h1>
+    <p id="waitText">You're on the mic. Pick a song on the stage and choose your name to start.</p>
+    <div class="meter"><div id="waitMeter"></div></div>
+    <p class="tip">Test the mic: the bar should move when you sing.</p>
+    <p class="tip" id="lastScore" style="display:none"></p>
+    <div class="comp" id="compPanel" style="display:none"></div>
+    <div class="error" id="waitError"></div>
+    <button class="link" id="renameBtn">Not you? Change name</button>
+  </section>
+
+  <!-- 3. recording -->
+  <section class="screen" id="recScreen">
+    <div class="mic-icon live" id="recIcon"><svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg></div>
+    <div class="timer" id="recTimer">0:00</div>
+    <div class="song" id="recSong"></div>
+    <div class="meter"><div id="recMeter"></div></div>
+    <p id="recText">Recording. Keep this screen open and hold the phone near your mouth.</p>
+  </section>
+
+  <!-- 4. sending / sent -->
+  <section class="screen" id="sendScreen">
+    <h1 id="sendTitle">Sending…</h1>
+    <p id="sendText">Uploading your recording to the stage.</p>
+    <button class="big" id="retryUploadBtn" style="display:none">Try sending again</button>
+  </section>
+</main>
+
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const store = {
+    get: (k) => { try { return JSON.parse(localStorage.getItem('kuimba.' + k)); } catch { return null; } },
+    set: (k, v) => localStorage.setItem('kuimba.' + k, JSON.stringify(v)),
+    del: (k) => localStorage.removeItem('kuimba.' + k),
+  };
+
+  // join key comes from the QR code link (#k=...); remember it for reloads
+  const hashKey = (location.hash.match(/k=([\w-]+)/) || [])[1];
+  if (hashKey) store.set('key', hashKey);
+  const KEY = store.get('key') || '';
+
+  let player = store.get('player');   // {id, name}
+  let stream = null, audioCtx = null, analyser = null;
+  let events = null;
+  let recorder = null, chunks = [], perf = null, discard = false, armedForCompetition = false;
+  let recStarted = 0, recElapsed = 0, timerId = null, wakeLock = null;
+  let pendingUpload = null;
+
+  function show(id) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id));
+  }
+
+  async function api(path, body, extraHeaders) {
+    const isJson = !(body instanceof Blob);
+    const res = await fetch(path, {
+      method: 'POST',
+      headers: { 'X-Kuimba-Key': KEY, ...(isJson ? { 'Content-Type': 'application/json' } : {}), ...(extraHeaders || {}) },
+      body: isJson ? JSON.stringify(body || {}) : body,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || res.statusText);
+    return data;
+  }
+
+  // ------------------------------------------------------------------ mic
+  async function openMic() {
+    if (stream && stream.getAudioTracks().some(t => t.readyState === 'live')) return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      throw new Error('This browser cannot use the microphone here. Open the link in Chrome or Safari.');
+    }
+    // raw audio: echo cancellation / noise suppression / AGC mangle singing
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 },
+    });
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') await audioCtx.resume();
+    analyser = audioCtx.createAnalyser();
+    analyser.fftSize = 1024;
+    audioCtx.createMediaStreamSource(stream).connect(analyser);
+    meterLoop();
+  }
+
+  function meterLoop() {
+    const buf = new Float32Array(analyser.fftSize);
+    const tick = () => {
+      analyser.getFloatTimeDomainData(buf);
+      let peak = 0;
+      for (const v of buf) peak = Math.max(peak, Math.abs(v));
+      const pct = Math.min(100, Math.round(Math.sqrt(peak) * 110));
+      $('waitMeter').style.width = $('recMeter').style.width = pct + '%';
+      requestAnimationFrame(tick);
+    };
+    tick();
+  }
+
+  function pickMime() {
+    const options = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus', 'audio/webm'];
+    return options.find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || '';
+  }
+  function extFor(mime) {
+    if (mime.includes('mp4')) return 'm4a';
+    if (mime.includes('ogg')) return 'ogg';
+    return 'webm';
+  }
+
+  // ------------------------------------------------------------------ stage link
+  function connect() {
+    if (events) events.close();
+    events = new EventSource(`/api/events?role=mic&player=${player.id}&k=${encodeURIComponent(KEY)}`);
+    events.onopen = () => { $('connDot').classList.add('on'); $('connText').textContent = 'connected'; chosen = null; loadCompetition(); };
+    events.onerror = () => { $('connDot').classList.remove('on'); $('connText').textContent = 'reconnecting…'; };
+    events.onmessage = (e) => handle(JSON.parse(e.data)).catch(err => report(err));
+  }
+
+  async function handle(ev) {
+    if (ev.type === 'competition') return loadCompetition();
+    if (ev.type === 'arm') return startRecording(ev);
+    if (ev.type === 'scored') {
+      const s = ev.score, r = (v) => v == null ? '\u2013' : Math.round(v);
+      $('lastScore').textContent = `Your last take: ${r(s.total)} / 100 (words ${r(s.words)} \u00b7 timing ${r(s.timing)} \u00b7 pitch ${r(s.pitch)})`;
+      $('lastScore').style.display = '';
+      return;
+    }
+    if (!perf || ev.performance !== perf) return;
+    if (ev.type === 'pause' && recorder && recorder.state === 'recording') {
+      recorder.pause(); recElapsed += Date.now() - recStarted; stopTimer();
+      $('recIcon').classList.remove('live'); $('recText').textContent = 'Paused on the stage.';
+      api(`/api/performances/${perf}/mic`, { event: 'paused' }).catch(() => {});
+    } else if (ev.type === 'resume' && recorder && recorder.state === 'paused') {
+      recorder.resume(); recStarted = Date.now(); startTimer();
+      $('recIcon').classList.add('live'); $('recText').textContent = 'Recording. Keep this screen open.';
+      api(`/api/performances/${perf}/mic`, { event: 'resumed' }).catch(() => {});
+    } else if (ev.type === 'stop' || ev.type === 'cancel') {
+      discard = ev.type === 'cancel';
+      if (recorder && recorder.state !== 'inactive') recorder.stop();
+    }
+  }
+
+  async function startRecording(ev) {
+    if (recorder && recorder.state !== 'inactive') { discard = true; recorder.stop(); }
+    perf = ev.performance;
+    armedForCompetition = !!ev.competition;
+    try {
+      await openMic();
+    } catch (err) {
+      await api(`/api/performances/${perf}/mic`, { event: 'error', message: 'microphone unavailable: ' + err.message }).catch(() => {});
+      throw err;
+    }
+    const mime = pickMime();
+    recorder = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+    chunks = []; discard = false; recElapsed = 0;
+    const thisPerf = perf, thisRecorder = recorder;
+    recorder.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+    recorder.onstart = () => {
+      recStarted = Date.now(); startTimer();
+      api(`/api/performances/${thisPerf}/mic`, { event: 'recording', mime: thisRecorder.mimeType }).catch(report);
+    };
+    recorder.onstop = () => finishRecording(thisPerf, thisRecorder, chunks);
+    $('recSong').textContent = [ev.title, ev.artist].filter(Boolean).join(' — ');
+    $('recTimer').textContent = '0:00';
+    $('recIcon').classList.add('live');
+    $('recText').textContent = ev.shared
+      ? 'Shared song: sing the lines with your name on the big screen. Keep this screen open.'
+      : 'Recording. Keep this screen open and hold the phone near your mouth.';
+    show('recScreen');
+    keepAwake(true);
+    recorder.start(1000);  // 1 s chunks so a crash loses little
+  }
+
+  async function finishRecording(perfId, rec, recChunks) {
+    stopTimer(); keepAwake(false);
+    if (discard) { perf = null; show('waitScreen'); return; }
+    const mime = rec.mimeType || 'audio/webm';
+    const blob = new Blob(recChunks, { type: mime });
+    pendingUpload = { perfId, blob, ext: extFor(mime) };
+    await upload();
+  }
+
+  async function upload() {
+    const { perfId, blob, ext } = pendingUpload;
+    show('sendScreen');
+    $('sendTitle').textContent = 'Sending…';
+    $('sendText').textContent = `Uploading your recording (${(blob.size / 1e6).toFixed(1)} MB) to the stage.`;
+    $('retryUploadBtn').style.display = 'none';
+    try {
+      await api(`/api/performances/${perfId}/mic`, { event: 'uploading', bytes: blob.size });
+      await api(`/api/performances/${perfId}/upload?ext=${ext}`, blob);
+      pendingUpload = null;
+      $('sendTitle').textContent = 'Sent ✓';
+      $('sendText').textContent = armedForCompetition
+        ? 'Nice one! All the scores are revealed on the stage at the end of the round.'
+        : 'Nice one! Your score will show on the stage in a few minutes.';
+      setTimeout(() => { if (!recorder || recorder.state === 'inactive') { perf = null; show('waitScreen'); } }, 4000);
+    } catch (err) {
+      $('sendTitle').textContent = 'Not sent yet';
+      $('sendText').textContent = err.message + ' — keep this page open and try again.';
+      $('retryUploadBtn').style.display = '';
+    }
+  }
+  $('retryUploadBtn').addEventListener('click', upload);
+
+  // ------------------------------------------------------------------ competition
+  let comp = null, chosen = null;
+  function escHtml(t) { const d = document.createElement('div'); d.textContent = t == null ? '' : String(t); return d.innerHTML; }
+  async function loadCompetition() {
+    if (!player) return;
+    try {
+      const res = await fetch(`/api/competition/phone?player=${player.id}`, { headers: { 'X-Kuimba-Key': KEY } });
+      if (!res.ok) return;
+      comp = await res.json();
+      if (chosen === null || !comp.joined) chosen = [...(comp.picks || [])];
+      renderCompetition();
+    } catch (e) { /* the stage link shows connection trouble already */ }
+  }
+  const FREE_TEXT = $('waitText').textContent;
+  function renderCompetition() {
+    const el = $('compPanel');
+    const inComp = comp && comp.joined && comp.status !== 'none' && comp.status !== 'finished';
+    $('waitText').textContent = inComp ? "You're on the mic. Your songs start from the big screen." : FREE_TEXT;
+    if (!comp || comp.status === 'none') { el.style.display = 'none'; return; }
+    el.style.display = '';
+    const open = comp.status === 'signup' || comp.status === 'picking';
+    if (open && !comp.joined) {
+      el.innerHTML = `<div class="eyebrow">Competition</div><h2>${escHtml(comp.name)}</h2>
+        <p>${comp.players.length ? `${comp.players.length} singer${comp.players.length > 1 ? 's' : ''} signed up so far.` : 'Be the first to sign up!'}</p>
+        <button class="big" id="compJoin">Sign me up</button>`;
+      $('compJoin').onclick = async () => {
+        try { await api('/api/competition/join', { player_id: player.id }); await loadCompetition(); }
+        catch (e) { $('waitError').textContent = e.message; }
+      };
+      return;
+    }
+    if (open) {
+      const max = comp.max_picks, saved = JSON.stringify(chosen) === JSON.stringify(comp.picks);
+      el.innerHTML = `<div class="eyebrow">${escHtml(comp.name)} · you're in</div>
+        <h2>Pick up to ${max} songs</h2>
+        <p>${comp.status === 'signup' ? 'Waiting for everyone to sign up. Choose your songs meanwhile.' : 'Choose your songs, your first pick first.'}</p>
+        <div class="songs">${comp.songs.map(s => {
+          const n = chosen.indexOf(s.id);
+          return `<label class="${n >= 0 ? 'on' : ''}"><input type="checkbox" data-song="${s.id}" ${n >= 0 ? 'checked' : ''}>
+            <span>${escHtml(s.title)}<small>${escHtml(s.artist || '')}</small></span>${n >= 0 ? `<span class="n">${n + 1}</span>` : ''}</label>`;
+        }).join('') || '<p>No songs in the library yet.</p>'}</div>
+        <button class="big" id="compSave" ${saved && comp.picks.length ? 'disabled' : ''}>${saved && comp.picks.length ? 'Songs saved' : 'Save my songs'}</button>
+        <div class="saved" id="compSaved"></div>`;
+      el.querySelectorAll('[data-song]').forEach(box => box.addEventListener('change', () => {
+        const id = +box.dataset.song;
+        if (box.checked) {
+          if (chosen.length >= max) { box.checked = false; $('compSaved').textContent = `At most ${max} songs: untick one first.`; return; }
+          chosen.push(id);
+        } else chosen = chosen.filter(x => x !== id);
+        renderCompetition();
+      }));
+      $('compSave').onclick = async () => {
+        try { await api('/api/competition/picks', { player_id: player.id, song_ids: chosen }); await loadCompetition(); }
+        catch (e) { $('compSaved').textContent = e.message; }
+      };
+      return;
+    }
+    if (!comp.joined) {
+      el.innerHTML = `<div class="eyebrow">Competition</div><h2>${escHtml(comp.name)}</h2>
+        <p>${comp.status === 'running' ? 'In progress: sign-up has closed. Enjoy the show!' : 'Finished.'}</p>`;
+      return;
+    }
+    const place = comp.place ? `#${comp.place} of ${comp.players.length}` : '';
+    if (comp.status === 'running') {
+      el.innerHTML = `<div class="eyebrow">${escHtml(comp.name)}</div>
+        <h2>${comp.round ? `Round ${comp.round.idx + 1} of ${comp.round.count}: ${escHtml(comp.round.title)}` : 'Starting…'}</h2>
+        <p>You're ${place} with ${comp.points} point${comp.points === 1 ? '' : 's'}. Keep this page open: the mic starts by itself when it's your turn.</p>`;
+    } else {
+      el.innerHTML = `<div class="eyebrow">${escHtml(comp.name)} · final</div>
+        <h2>${comp.place === 1 ? 'You won! 👑' : `You finished ${place}`}</h2>
+        <p>${comp.points} point${comp.points === 1 ? '' : 's'}. Thanks for singing!</p>`;
+    }
+  }
+
+  function startTimer() {
+    stopTimer();
+    timerId = setInterval(() => {
+      const s = Math.floor((recElapsed + Date.now() - recStarted) / 1000);
+      $('recTimer').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    }, 250);
+  }
+  function stopTimer() { clearInterval(timerId); }
+
+  async function keepAwake(on) {
+    try {
+      if (on && 'wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen');
+      else if (!on && wakeLock) { await wakeLock.release(); wakeLock = null; }
+    } catch { /* not supported: the tip on screen asks to keep it open */ }
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && recorder && recorder.state !== 'inactive') keepAwake(true);
+  });
+
+  function report(err) {
+    const el = document.querySelector('.screen.active .error') || $('waitError');
+    el.textContent = err.message || String(err);
+  }
+
+  // ------------------------------------------------------------------ registration
+  async function join() {
+    const name = $('nameInput').value.trim();
+    if (!name) { $('joinError').textContent = 'Enter your name.'; return; }
+    $('joinBtn').disabled = true; $('joinError').textContent = '';
+    try {
+      player = await api('/api/players', { name });
+      store.set('player', player);
+      await openMic();
+      enterWaiting();
+    } catch (err) {
+      $('joinError').textContent = err.name === 'NotAllowedError'
+        ? 'Microphone permission was blocked. Allow it in the browser settings for this site, then try again.'
+        : err.message;
+    } finally {
+      $('joinBtn').disabled = false;
+    }
+  }
+
+  function enterWaiting() {
+    $('helloName').textContent = `Hi ${player.name}`;
+    show('waitScreen');
+    connect();
+  }
+
+  $('joinBtn').addEventListener('click', join);
+  $('nameInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') join(); });
+  $('renameBtn').addEventListener('click', () => {
+    if (events) events.close();
+    store.del('player'); player = null;
+    $('connDot').classList.remove('on'); $('connText').textContent = 'offline';
+    show('joinScreen');
+  });
+
+  if (!KEY) {
+    show('joinScreen');
+    $('joinBtn').disabled = true;
+    $('joinError').textContent = 'Scan the QR code on the stage to join.';
+  } else if (player) {
+    // returning singer: the browser needs a tap before it may use the mic again
+    $('nameInput').value = player.name;
+    show('joinScreen');
+    $('joinBtn').textContent = `Continue as ${player.name}`;
+  } else {
+    show('joinScreen');
+  }
+})();
+</script>
+</body>
+</html>

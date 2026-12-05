@@ -1,0 +1,1032 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sing Along</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #0b0b0f;
+    --bg-soft: #131318;
+    --spotlight: #f2b705;
+    --spotlight-dim: rgba(242,183,5,0.18);
+    --accent2: #6c5cE7;
+    --text: #f5f5f0;
+    --dim: #55555f;
+    --dimmer: #34343c;
+    --border: #232329;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', sans-serif;
+    overflow: hidden;
+  }
+
+  .stage {
+    position: relative;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 0 6vw;
+  }
+
+  /* ambient spotlight glow behind the active line */
+  .glow {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: min(70vw, 900px);
+    height: 260px;
+    transform: translate(-50%, -50%);
+    background: radial-gradient(ellipse at center, var(--spotlight-dim) 0%, transparent 70%);
+    filter: blur(10px);
+    pointer-events: none;
+    animation: pulse 3.2s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 0.7; transform: translate(-50%, -50%) scale(1); }
+    50% { opacity: 1; transform: translate(-50%, -50%) scale(1.05); }
+  }
+
+  .lyrics {
+    position: relative;
+    width: 100%;
+    max-width: 900px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: clamp(14px, 2.4vh, 26px);
+  }
+
+  .line {
+    font-family: 'Fraunces', serif;
+    font-weight: 500;
+    line-height: 1.25;
+    color: var(--dimmer);
+    transition: color 0.4s ease, opacity 0.4s ease, transform 0.4s ease, font-size 0.4s ease;
+    opacity: 0.5;
+    letter-spacing: 0.01em;
+  }
+
+  .line.prev2, .line.next2 { font-size: clamp(14px, 2.1vw, 20px); color: var(--dimmer); opacity: 0.35; }
+  .line.prev1, .line.next1 { font-size: clamp(17px, 2.6vw, 25px); color: var(--dim); opacity: 0.55; }
+
+  .line.current {
+    font-size: clamp(28px, 5vw, 48px);
+    font-weight: 600;
+    color: var(--text);
+    opacity: 1;
+    text-shadow: 0 0 28px var(--spotlight-dim);
+  }
+
+  .line.current .sung {
+    color: var(--spotlight);
+  }
+
+  .empty-state {
+    font-family: 'Fraunces', serif;
+    color: var(--dim);
+    font-size: clamp(18px, 2.6vw, 26px);
+    max-width: 520px;
+    text-align: center;
+    line-height: 1.5;
+  }
+
+  .empty-state span { color: var(--spotlight); }
+
+  /* bottom control bar */
+  .bar {
+    position: fixed;
+    left: 0; right: 0; bottom: 0;
+    padding: 16px 5vw 22px;
+    background: linear-gradient(to top, rgba(0,0,0,0.55), transparent);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .time {
+    font-variant-numeric: tabular-nums;
+    font-size: 12px;
+    color: var(--dim);
+    min-width: 40px;
+  }
+
+  .time.right { text-align: right; }
+
+  input[type="range"] {
+    flex: 1;
+    -webkit-appearance: none;
+    height: 3px;
+    background: var(--border);
+    border-radius: 4px;
+    outline: none;
+  }
+
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 12px; height: 12px;
+    border-radius: 50%;
+    background: var(--spotlight);
+    cursor: pointer;
+    box-shadow: 0 0 8px var(--spotlight-dim);
+  }
+
+  input[type="range"]::-moz-range-thumb {
+    width: 12px; height: 12px;
+    border: none;
+    border-radius: 50%;
+    background: var(--spotlight);
+    cursor: pointer;
+  }
+
+  .controls {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 20px;
+  }
+
+  .play-btn {
+    width: 52px; height: 52px;
+    border-radius: 50%;
+    background: var(--spotlight);
+    border: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: transform 0.15s ease;
+    flex-shrink: 0;
+  }
+
+  .play-btn:hover { transform: scale(1.06); }
+  .play-btn:active { transform: scale(0.96); }
+
+  .play-btn svg { width: 20px; height: 20px; fill: #0b0b0f; }
+
+  .setup-btn {
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--dim);
+    font-family: 'Inter', sans-serif;
+    font-size: 12px;
+    padding: 7px 14px;
+    border-radius: 20px;
+    cursor: pointer;
+    transition: border-color 0.2s ease, color 0.2s ease;
+  }
+
+  .setup-btn:hover { border-color: var(--spotlight); color: var(--spotlight); }
+
+  /* setup overlay */
+  .overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(11,11,15,0.92);
+    backdrop-filter: blur(6px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 10;
+    padding: 24px;
+  }
+
+  .overlay.hidden { display: none; }
+
+  .panel {
+    width: 100%;
+    max-width: 600px;
+    max-height: calc(100vh - 48px);
+    display: flex;
+    flex-direction: column;
+    background: var(--bg-soft);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 30px;
+  }
+
+  .panel h1 {
+    font-family: 'Fraunces', serif;
+    font-weight: 600;
+    font-size: 24px;
+    margin: 0 0 6px;
+  }
+
+  .panel h1 span { color: var(--spotlight); }
+
+  .panel p.sub {
+    color: var(--dim);
+    font-size: 13px;
+    margin: 0 0 24px;
+    line-height: 1.5;
+  }
+
+  .field { margin-bottom: 18px; }
+
+  .field label {
+    display: block;
+    font-size: 12px;
+    color: var(--dim);
+    margin-bottom: 8px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+
+  .file-input {
+    display: block;
+    width: 100%;
+    font-size: 13px;
+    color: var(--text);
+    background: var(--bg);
+    border: 1px dashed var(--border);
+    border-radius: 8px;
+    padding: 12px;
+    cursor: pointer;
+  }
+
+  textarea {
+    width: 100%;
+    min-height: 120px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-family: 'Inter', monospace;
+    font-size: 12px;
+    padding: 12px;
+    resize: vertical;
+  }
+
+  textarea::placeholder { color: var(--dimmer); }
+
+  .go-btn {
+    width: 100%;
+    background: var(--spotlight);
+    border: none;
+    color: #0b0b0f;
+    font-weight: 600;
+    font-size: 14px;
+    padding: 13px;
+    border-radius: 8px;
+    cursor: pointer;
+    margin-top: 6px;
+    transition: opacity 0.2s ease;
+  }
+
+  .go-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+  .go-btn:not(:disabled):hover { opacity: 0.9; }
+
+  .status {
+    font-size: 11px;
+    color: var(--dim);
+    margin-top: 10px;
+    min-height: 14px;
+  }
+
+  .line.current .word { transition: color 0.12s linear; }
+
+  .now-playing {
+    text-align: center;
+    font-size: 12px;
+    color: var(--dim);
+    min-height: 15px;
+    letter-spacing: 0.03em;
+  }
+
+  select, .text-input {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'Inter', sans-serif;
+    font-size: 13px;
+    border-radius: 8px;
+    padding: 10px 12px;
+    width: 100%;
+  }
+
+  .controls select { width: auto; font-size: 12px; padding: 7px 10px; border-radius: 20px; color: var(--dim); }
+
+  .tabs { display: flex; gap: 6px; margin-bottom: 18px; }
+  .tab {
+    background: none; border: 1px solid var(--border); color: var(--dim);
+    font-family: 'Inter', sans-serif; font-size: 12px; padding: 7px 14px;
+    border-radius: 20px; cursor: pointer;
+  }
+  .tab.active { border-color: var(--spotlight); color: var(--spotlight); }
+  .tab-body.hidden { display: none; }
+  .tab-body { display: flex; flex-direction: column; min-height: 0; }
+
+  .song-list { overflow-y: auto; margin-top: 12px; min-height: 80px; max-height: 52vh; }
+  .song {
+    display: flex; align-items: center; gap: 12px;
+    padding: 11px 12px; border-radius: 8px; border: 1px solid transparent;
+  }
+  .song.ready { cursor: pointer; }
+  .song.ready:hover { border-color: var(--border); background: var(--bg); }
+  .song .info { flex: 1; min-width: 0; }
+  .song .title { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .song .meta { font-size: 11px; color: var(--dim); margin-top: 3px; }
+  .song .err { font-size: 11px; color: #e0705a; margin-top: 3px; word-break: break-word; }
+  .badge { font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--dim); white-space: nowrap; }
+  .badge.busy { color: var(--accent2); }
+  .badge.failed { color: #e0705a; }
+  .small-btn {
+    background: none; border: 1px solid var(--border); color: var(--dim);
+    font-size: 11px; padding: 5px 10px; border-radius: 14px; cursor: pointer;
+  }
+  .small-btn:hover { border-color: var(--spotlight); color: var(--spotlight); }
+  .two-col { display: flex; gap: 10px; }
+  .two-col .field { flex: 1; }
+  .hint { font-size: 11px; color: var(--dim); margin-top: 6px; line-height: 1.4; }
+
+  .mic-chip {
+    background: none; border: 1px solid var(--border); color: var(--dim);
+    font-family: 'Inter', sans-serif; font-size: 12px; padding: 7px 12px;
+    border-radius: 20px; cursor: pointer; display: flex; align-items: center; gap: 6px;
+  }
+  .mic-chip svg { width: 13px; height: 13px; fill: currentColor; }
+  .mic-chip.set { color: var(--spotlight); border-color: rgba(242,183,5,0.5); }
+  .mic-chip.live { color: #e5484d; border-color: #e5484d; }
+  .finish-btn { display: none; }
+  body.performing .finish-btn { display: inline-block; }
+  body.performing #seek { pointer-events: none; opacity: 0.5; }
+
+  .join { display: flex; gap: 18px; align-items: center; }
+  .join .qr { width: 150px; height: 150px; flex-shrink: 0; background: #fff; border-radius: 10px; padding: 6px; }
+  .join .qr svg { width: 100%; height: 100%; display: block; }
+  .join .steps { font-size: 12px; color: var(--dim); line-height: 1.6; }
+  .join .steps b { color: var(--text); font-weight: 500; }
+  .join code { color: var(--text); font-size: 11px; word-break: break-all; }
+  .singer-list { margin-top: 16px; display: flex; flex-direction: column; gap: 4px; overflow-y: auto; max-height: 30vh; }
+  .singer { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 8px; cursor: pointer; border: 1px solid transparent; font-size: 14px; }
+  .singer:hover { background: var(--bg); }
+  .singer.selected { border-color: var(--spotlight); }
+  .singer .tag { margin-left: auto; font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--dim); }
+  .singer input { accent-color: var(--spotlight); }
+
+  .toast {
+    position: fixed; top: 20px; left: 50%; transform: translate(-50%, -20px); opacity: 0;
+    background: var(--bg-soft); border: 1px solid var(--border); border-radius: 10px;
+    padding: 10px 16px; font-size: 13px; z-index: 20; transition: opacity 0.25s ease, transform 0.25s ease;
+    pointer-events: none; max-width: 90vw; text-align: center;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  .home-link { position: fixed; top: 14px; left: 4vw; z-index: 5; font-size: 13px; color: var(--dim); text-decoration: none; }
+  .home-link:hover { color: var(--text); }
+
+  .result {
+    position: fixed; inset: 0; z-index: 15; display: none; align-items: center; justify-content: center;
+    background: rgba(11,11,15,0.82); backdrop-filter: blur(6px);
+  }
+  .result.show { display: flex; animation: fadeIn 0.35s ease; }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  .result-card {
+    width: min(460px, 92vw); background: var(--bg-soft); border: 1px solid var(--border);
+    border-radius: 16px; padding: 28px 28px 22px; text-align: center;
+  }
+  .result-who { font-size: 13px; color: var(--dim); text-transform: uppercase; letter-spacing: 0.08em; }
+  .result-total { font-size: 72px; font-weight: 700; color: var(--spotlight); line-height: 1.1; margin: 10px 0 4px; }
+  .result-total small { font-size: 20px; color: var(--dim); font-weight: 400; }
+  .result-wait { margin: 26px 0; color: var(--dim); font-size: 14px; }
+  .result-bars { margin: 18px 0 10px; display: flex; flex-direction: column; gap: 10px; text-align: left; }
+  .result-bar { display: grid; grid-template-columns: 64px 1fr 36px; align-items: center; gap: 10px; font-size: 13px; }
+  .result-bar .track { height: 8px; background: var(--border); border-radius: 4px; overflow: hidden; }
+  .result-bar .fill { height: 100%; width: 0; background: var(--spotlight); border-radius: 4px; transition: width 0.9s ease; }
+  .result-bar .val { text-align: right; color: var(--dim); }
+  .result-notes { font-size: 12.5px; color: var(--dim); line-height: 1.6; margin: 12px 0 16px; }
+  .result-notes .warn { color: #e8a23a; }
+</style>
+</head>
+<body>
+
+<a class="home-link" id="homeLink" href="/">← Home</a>
+<div class="stage">
+  <div class="glow"></div>
+  <div class="lyrics" id="lyrics">
+    <div class="empty-state">Pick a song from your <span>library</span> to start singing.</div>
+  </div>
+</div>
+
+<div class="bar">
+  <div class="now-playing" id="nowPlaying"></div>
+  <div class="row">
+    <span class="time" id="timeNow">0:00</span>
+    <input type="range" id="seek" value="0" min="0" max="0" step="0.1">
+    <span class="time right" id="timeTotal">0:00</span>
+  </div>
+  <div class="controls">
+    <button class="setup-btn" id="openSetup">Songs</button>
+    <button class="mic-chip" id="micChip" title="Choose who is singing">
+      <svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg>
+      <span id="micChipText">No singer</span>
+    </button>
+    <button class="play-btn" id="playBtn" aria-label="Play">
+      <svg id="playIcon" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+    </button>
+    <select id="trackSelect" aria-label="Backing track">
+      <option value="instrumental">Instrumental</option>
+      <option value="original">With vocals</option>
+    </select>
+    <button class="setup-btn finish-btn" id="finishBtn" title="End this take and send the recording">Finish</button>
+  </div>
+</div>
+
+<audio id="audio" preload="auto"></audio>
+<div class="toast" id="toast"></div>
+
+<div class="result" id="result">
+  <div class="result-card">
+    <div class="result-who" id="resultWho"></div>
+    <div id="resultBody"></div>
+    <button class="setup-btn" id="resultClose">Close</button>
+  </div>
+</div>
+
+<div class="overlay" id="overlay">
+  <div class="panel">
+    <h1>Sing<span>Along</span></h1>
+    <p class="sub">Your local karaoke library.</p>
+
+    <div class="tabs">
+      <button class="tab active" data-tab="songsTab">Songs</button>
+      <button class="tab" data-tab="singersTab">Singers</button>
+      <button class="tab" data-tab="addTab">Add a song</button>
+    </div>
+
+    <div class="tab-body" id="songsTab">
+      <input class="text-input" id="search" type="search" placeholder="Search title, artist or language">
+      <div class="song-list" id="songList"></div>
+    </div>
+
+    <div class="tab-body hidden" id="singersTab">
+      <div class="join" id="joinBox">
+        <div class="qr" id="joinQr"></div>
+        <div class="steps">
+          <b>Use your phone as the mic</b><br>
+          1. Join the same Wi-Fi as this computer.<br>
+          2. Scan the code. The first time, your phone warns the connection isn't private: tap <b>Advanced &rarr; Proceed</b> (it's this computer's own certificate).<br>
+          3. Enter your name and allow the microphone.<br>
+          <code id="joinUrl"></code>
+        </div>
+      </div>
+      <div class="singer-list" id="singerList"></div>
+    </div>
+
+    <div class="tab-body hidden" id="addTab">
+      <form id="addForm">
+        <div class="field">
+          <label for="urlInput">YouTube link</label>
+          <input class="text-input" id="urlInput" type="url" required placeholder="https://www.youtube.com/watch?v=...">
+        </div>
+        <div class="two-col">
+          <div class="field">
+            <label for="titleInput">Title (optional)</label>
+            <input class="text-input" id="titleInput" placeholder="from YouTube">
+          </div>
+          <div class="field">
+            <label for="artistInput">Artist (optional)</label>
+            <input class="text-input" id="artistInput">
+          </div>
+          <div class="field" style="flex:0 0 110px">
+            <label for="languageInput">Language</label>
+            <input class="text-input" id="languageInput" required placeholder="en, sw...">
+          </div>
+        </div>
+        <div class="field">
+          <label for="lyricsInput">Lyrics</label>
+          <textarea id="lyricsInput" required placeholder="One sung line per line.
+Section markers like [Chorus] are skipped."></textarea>
+          <div class="hint">Download, vocal separation and alignment run on this computer and can take several minutes.</div>
+        </div>
+        <button class="go-btn" id="addBtn" type="submit">Add to library</button>
+        <div class="status" id="addStatus"></div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const audio = $('audio');
+  const lyricsEl = $('lyrics');
+  const playIcon = $('playIcon');
+  const seek = $('seek');
+  const overlay = $('overlay');
+  const songListEl = $('songList');
+  const trackSelect = $('trackSelect');
+
+  const ICON_PLAY = '<path d="M8 5v14l11-7z"/>';
+  const ICON_PAUSE = '<path d="M6 5h4v14H6zM14 5h4v14h-4z"/>';
+  const BUSY = ['pending', 'downloading', 'separating', 'aligning'];
+
+  let songs = [];
+  let current = null;      // song being played
+  let lines = [];          // [{ time, text, words: [{ time, text }] }]
+  let currentIndex = -1;
+  let wordSpans = [];
+  let pollTimer = null;
+  let mics = [];             // phones connected as mics: [{id, name, busy}]
+  let singerId = null;       // who sings the next song (null = just play)
+  let perf = null;           // running performance {id, singer, waiting, paused}
+
+  // ---------------------------------------------------------------- helpers
+  function fmtTime(sec) {
+    if (!isFinite(sec) || sec < 0) sec = 0;
+    return `${Math.floor(sec / 60)}:${Math.floor(sec % 60).toString().padStart(2, '0')}`;
+  }
+
+  function tagToSec(m, s, frac) {
+    return parseInt(m, 10) * 60 + parseInt(s, 10) + parseInt(frac, 10) / (frac.length === 2 ? 100 : 1000);
+  }
+
+  // Plain LRC ([mm:ss.xx] text) and enhanced LRC ([mm:ss.xx]<mm:ss.xx>word <mm:ss.xx>word <end>)
+  function parseLRC(text) {
+    const lineTag = /\[(\d{2}):(\d{2})\.(\d{2,3})\]/g;
+    const wordTag = /<(\d{2}):(\d{2})\.(\d{2,3})>([^<]*)/g;
+    const result = [];
+    for (const raw of text.split('\n')) {
+      const tags = [...raw.matchAll(lineTag)];
+      if (tags.length === 0) continue;
+      const rest = raw.replace(lineTag, '');
+      const words = [...rest.matchAll(wordTag)]
+        .map(m => ({ time: tagToSec(m[1], m[2], m[3]), text: m[4].trim() }))
+        .filter(w => w.text);
+      const plain = words.length ? words.map(w => w.text).join(' ') : rest.trim();
+      if (!plain) continue;
+      for (const m of tags) result.push({ time: tagToSec(m[1], m[2], m[3]), text: plain, words });
+    }
+    return result.sort((a, b) => a.time - b.time);
+  }
+
+  // An exported page (python -m kuimba export) carries its songs and audio
+  // inline in window.KUIMBA_STATIC and <script id="audio-..."> blocks: no server.
+  const STATIC = window.KUIMBA_STATIC || null;
+  if (STATIC) $('homeLink').remove();  // the offline copy has no home page
+  const blobUrls = {};
+
+  function staticApi(path) {
+    if (path === '/api/songs') return STATIC.songs.map(({ timed_lyrics, ...s }) => s);
+    const m = path.match(/^\/api\/songs\/(\d+)$/);
+    const song = m && STATIC.songs.find(s => String(s.id) === m[1]);
+    if (song) return song;
+    throw new Error('Not available in this offline copy.');
+  }
+
+  function staticAudioUrl(id, track) {
+    const key = `${id}-${track}`;
+    if (!blobUrls[key]) {
+      const bin = atob(document.getElementById(`audio-${key}`).textContent.trim());
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      blobUrls[key] = URL.createObjectURL(new Blob([bytes], { type: 'audio/mpeg' }));
+    }
+    return blobUrls[key];
+  }
+
+  async function api(path, options) {
+    if (STATIC) return staticApi(path);
+    const res = await fetch(path, options);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || res.statusText);
+    return data;
+  }
+
+  // ---------------------------------------------------------------- lyrics
+  function renderEmpty(message) {
+    lyricsEl.innerHTML = '';
+    const div = document.createElement('div');
+    div.className = 'empty-state';
+    div.textContent = message;
+    lyricsEl.appendChild(div);
+  }
+
+  function renderLines() {
+    lyricsEl.innerHTML = '';
+    wordSpans = [];
+    const classes = ['prev2', 'prev1', 'current', 'next1', 'next2'];
+    [-2, -1, 0, 1, 2].forEach((offset, i) => {
+      const idx = currentIndex + offset;
+      const div = document.createElement('div');
+      div.className = 'line ' + classes[i];
+      const line = lines[idx];
+      if (line && offset === 0 && line.words.length) {
+        line.words.forEach((w, j) => {
+          const span = document.createElement('span');
+          span.className = 'word';
+          span.textContent = w.text;
+          div.appendChild(span);
+          if (j < line.words.length - 1) div.appendChild(document.createTextNode(' '));
+          wordSpans.push({ span, time: w.time });
+        });
+      } else {
+        // before the first line, preview the upcoming one in the "next" slot
+        div.textContent = line ? line.text : '';
+      }
+      lyricsEl.appendChild(div);
+    });
+  }
+
+  function tick() {
+    const t = audio.currentTime;
+    let idx = -1;
+    for (let i = 0; i < lines.length && lines[i].time <= t; i++) idx = i;
+    if (idx !== currentIndex) { currentIndex = idx; renderLines(); }
+    for (const w of wordSpans) w.span.classList.toggle('sung', w.time <= t);
+    if (!audio.paused) requestAnimationFrame(tick);
+  }
+
+  // ---------------------------------------------------------------- playback
+  function setPlaying(playing) { playIcon.innerHTML = playing ? ICON_PAUSE : ICON_PLAY; }
+
+  function trackUrl(song, track) {
+    if (!song.tracks.includes(track)) track = song.tracks.includes('instrumental') ? 'instrumental' : song.tracks[0];
+    return STATIC ? staticAudioUrl(song.id, track) : `/media/${song.id}/${track}`;
+  }
+
+  async function playSong(id) {
+    let song;
+    try { song = await api(`/api/songs/${id}`); }
+    catch (e) { alert(e.message); return; }
+    const songLines = parseLRC(song.timed_lyrics || '');
+    if (!songLines.length) { alert('This song has no timed lyrics yet.'); return; }
+    await endPerformance('stopped');
+    lines = songLines;
+    current = song;
+    currentIndex = -2;
+    history.replaceState(null, '', `#song=${song.id}`);
+    audio.pause();
+    audio.src = trackUrl(song, trackSelect.value);
+    $('nowPlaying').textContent = [song.title, song.artist].filter(Boolean).join(' \u2014 ');
+    document.title = `${song.title || 'Sing Along'} \u00b7 Sing Along`;
+    tick();
+    overlay.classList.add('hidden');
+
+    const singer = !STATIC && mics.find(m => m.id === singerId);
+    if (singer) return startPerformance(song, singer);
+    audio.play().then(() => setPlaying(true)).catch(() => setPlaying(false));
+  }
+
+  // ---------------------------------------------------------------- performances (phone mic)
+  function toast(msg, ms = 3500) {
+    const el = $('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(el._t);
+    el._t = setTimeout(() => el.classList.remove('show'), ms);
+  }
+
+  async function startPerformance(song, singer) {
+    try {
+      const res = await api('/api/performances', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ song_id: song.id, player_id: singer.id }),
+      });
+      perf = { id: res.id, singer: singer.name, waiting: true, paused: false };
+    } catch (e) { toast(e.message); return; }
+    document.body.classList.add('performing'); trackSelect.disabled = true;
+    renderMicChip();
+    $('nowPlaying').textContent = `Waiting for ${singer.name}'s phone to start recording\u2026`;
+    perf.timeout = setTimeout(() => {
+      if (perf && perf.waiting) {
+        toast(`${singer.name}'s phone didn't respond. Is the mic page open?`, 6000);
+        endPerformance('cancelled');
+      }
+    }, 15000);
+  }
+
+  function stageEvent(event, extra) {
+    if (!perf) return Promise.resolve();
+    return api(`/api/performances/${perf.id}/stage`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ event, ...(extra || {}) }),
+    }).catch(e => toast(e.message));
+  }
+
+  // ends the running take: 'ended' / 'stopped' keep the recording, 'cancelled' drops it
+  async function endPerformance(how) {
+    if (!perf) return;
+    clearTimeout(perf.timeout);
+    const event = perf.waiting ? 'cancelled' : how;
+    await stageEvent(event, { position: audio.currentTime });
+    perf = null;
+    document.body.classList.remove('performing'); trackSelect.disabled = false;
+    renderMicChip();
+    if (current) $('nowPlaying').textContent = [current.title, current.artist].filter(Boolean).join(' \u2014 ');
+  }
+
+  async function onMicRecording(ev) {
+    if (!perf || ev.performance !== perf.id || !perf.waiting) return;
+    perf.waiting = false;
+    clearTimeout(perf.timeout);
+    renderMicChip();
+    $('nowPlaying').textContent = `${perf.singer} singing \u00b7 ${[current.title, current.artist].filter(Boolean).join(' \u2014 ')}`;
+    audio.currentTime = 0;
+    try { await audio.play(); } catch (e) { toast('Could not start the music: ' + e.message); }
+    stageEvent('playing', { position: audio.currentTime, track: trackSelect.value });
+  }
+
+  function handleStageEvent(ev) {
+    if (ev.type === 'hello' || ev.type === 'mics') {
+      mics = ev.mics || [];
+      renderSingers();
+    } else if (ev.type === 'mic-recording') {
+      onMicRecording(ev);
+    } else if (ev.type === 'mic-error') {
+      toast(`Mic problem: ${ev.message || 'unknown error'}`, 6000);
+      if (perf && ev.performance === perf.id) { perf = null; document.body.classList.remove('performing'); trackSelect.disabled = false; renderMicChip(); }
+    } else if (ev.type === 'mic-uploading') {
+      toast('Receiving the recording\u2026');
+    } else if (ev.type === 'submitted') {
+      toast('Recording received \u2713');
+    } else if (ev.type === 'scoring') {
+      showResult(ev.performance, null);
+    } else if (ev.type === 'scored') {
+      showResult(ev.performance, ev);
+    } else if (ev.type === 'score-failed') {
+      if (resultFor === ev.performance) hideResult();
+      toast(`Could not score the take: ${ev.message || 'unknown error'}`, 7000);
+    }
+  }
+
+  // ---- results ----
+  let resultFor = null;
+  function esc(t) { const d = document.createElement('div'); d.textContent = t == null ? '' : String(t); return d.innerHTML; }
+  function hideResult() { $('result').classList.remove('show'); resultFor = null; }
+  function showResult(perfId, ev) {
+    if (!ev && resultFor !== null && resultFor !== perfId) return;  // don't hide a result on screen
+    resultFor = perfId;
+    $('result').classList.add('show');
+    if (!ev) {
+      $('resultWho').textContent = 'Scoring the take';
+      $('resultBody').innerHTML = '<div class="result-wait">Listening back to the recording\u2026<br>this takes a few minutes on this laptop.</div>';
+      return;
+    }
+    const s = ev.score;
+    $('resultWho').textContent = `${ev.singer} \u00b7 ${ev.title}`;
+    const bar = (label, v) => `<div class="result-bar"><span>${label}</span><div class="track"><div class="fill" data-v="${v ?? 0}"></div></div><span class="val">${v == null ? '\u2013' : Math.round(v)}</span></div>`;
+    const notes = [];
+    if (s.timing_bias_s != null && Math.abs(s.timing_bias_s) >= 0.1)
+      notes.push(`On average ${Math.abs(s.timing_bias_s).toFixed(1)} s ${s.timing_bias_s < 0 ? 'ahead of' : 'behind'} the beat`);
+    if (s.pitch_offset) notes.push(`Pitch: ${esc(s.pitch_offset)} than the original`.replace('in tune with the original than the original', 'in tune with the original'));
+    if (s.lines_total) notes.push(`${s.lines_scored} of ${s.lines_total} lines scored`);
+    for (const w of s.warnings || []) notes.push(`<span class="warn">${esc(w)}</span>`);
+    $('resultBody').innerHTML =
+      `<div class="result-total">${Math.round(s.total)}<small> / 100</small></div>` +
+      `<div class="result-bars">${bar('Words', s.words)}${bar('Timing', s.timing)}${bar('Pitch', s.pitch)}</div>` +
+      `<div class="result-notes">${notes.join('<br>')}</div>`;
+    requestAnimationFrame(() => requestAnimationFrame(() =>
+      document.querySelectorAll('#resultBody .fill').forEach(f => { f.style.width = f.dataset.v + '%'; })));
+  }
+  $('resultClose').addEventListener('click', hideResult);
+
+  function connectStage() {
+    if (STATIC) return;
+    const es = new EventSource('/api/events?role=stage');
+    es.onmessage = (e) => handleStageEvent(JSON.parse(e.data));
+  }
+
+  async function loadJoinInfo() {
+    try {
+      const info = await api('/api/mics');
+      if (info.join_url) {
+        $('joinQr').innerHTML = info.qr_svg;  // SVG generated by our own server
+        $('joinUrl').textContent = info.join_url.split('#')[0];
+      } else {
+        $('joinBox').innerHTML = '<div class="steps">Phone mics are off (server started with --no-mics).</div>';
+      }
+      mics = info.mics;
+      renderSingers();
+    } catch (e) { $('singerList').textContent = e.message; }
+  }
+
+  function renderMicChip() {
+    const chip = $('micChip');
+    if (!chip) return;
+    const singer = mics.find(m => m.id === singerId);
+    chip.classList.toggle('set', !!singer);
+    chip.classList.toggle('live', !!(perf && !perf.waiting));
+    $('micChipText').textContent = perf ? (perf.waiting ? `${perf.singer}: arming\u2026` : `${perf.singer} \u00b7 rec`)
+      : singer ? singer.name : 'No singer';
+  }
+
+  function renderSingers() {
+    if (singerId !== null && !mics.some(m => m.id === singerId)) {
+      if (perf && !perf.waiting) toast('The singer\'s phone disconnected. It keeps recording and sends when the song ends.', 6000);
+      singerId = null;
+    }
+    const list = $('singerList');
+    list.innerHTML = '';
+    const options = [{ id: null, name: 'Nobody \u2014 just play the music' }, ...mics];
+    for (const m of options) {
+      const row = document.createElement('label');
+      row.className = 'singer' + (m.id === singerId ? ' selected' : '');
+      const radio = document.createElement('input');
+      radio.type = 'radio'; radio.name = 'singer'; radio.checked = m.id === singerId;
+      radio.addEventListener('change', () => { singerId = m.id; renderSingers(); });
+      const name = document.createElement('span');
+      name.textContent = m.name;
+      row.append(radio, name);
+      if (m.id !== null) {
+        const tag = document.createElement('span');
+        tag.className = 'tag';
+        tag.textContent = m.busy ? 'recording' : 'phone connected';
+        row.appendChild(tag);
+      }
+      list.appendChild(row);
+    }
+    if (!mics.length) {
+      const hint = document.createElement('div');
+      hint.className = 'status';
+      hint.textContent = 'No phones connected yet.';
+      list.appendChild(hint);
+    }
+    renderMicChip();
+  }
+
+  trackSelect.addEventListener('change', () => {
+    if (!current) return;
+    const t = audio.currentTime, wasPlaying = !audio.paused;
+    audio.src = trackUrl(current, trackSelect.value);
+    audio.addEventListener('loadedmetadata', () => {
+      audio.currentTime = t;
+      if (wasPlaying) audio.play();
+    }, { once: true });
+  });
+
+  audio.addEventListener('play', () => {
+    setPlaying(true); requestAnimationFrame(tick);
+    if (perf && !perf.waiting && perf.paused) { perf.paused = false; stageEvent('resumed', { position: audio.currentTime }); }
+  });
+  audio.addEventListener('pause', () => {
+    setPlaying(false);
+    if (perf && !perf.waiting && !audio.ended) { perf.paused = true; stageEvent('paused', { position: audio.currentTime }); }
+  });
+  audio.addEventListener('ended', () => { setPlaying(false); endPerformance('ended'); });
+  audio.addEventListener('seeked', tick);
+  audio.addEventListener('timeupdate', () => {
+    seek.value = audio.currentTime;
+    $('timeNow').textContent = fmtTime(audio.currentTime);
+  });
+  audio.addEventListener('loadedmetadata', () => {
+    seek.max = audio.duration;
+    $('timeTotal').textContent = fmtTime(audio.duration);
+  });
+  seek.addEventListener('input', () => { audio.currentTime = parseFloat(seek.value); });
+
+  $('finishBtn').addEventListener('click', () => { audio.pause(); endPerformance('stopped'); });
+  $('micChip').addEventListener('click', () => { overlay.classList.remove('hidden'); showTab('singersTab'); });
+
+  function togglePlay() {
+    if (perf && perf.waiting) return;  // the music starts once the phone is recording
+    if (!current) { openLibrary(); return; }
+    if (audio.paused) audio.play(); else audio.pause();
+  }
+  $('playBtn').addEventListener('click', togglePlay);
+  document.addEventListener('keydown', (e) => {
+    if (e.code === 'Space' && overlay.classList.contains('hidden')) { e.preventDefault(); togglePlay(); }
+    if (e.code === 'Escape' && current) overlay.classList.add('hidden');
+  });
+
+  // ---------------------------------------------------------------- library
+  function songRow(s) {
+    const row = document.createElement('div');
+    row.className = 'song' + (s.status === 'ready' ? ' ready' : '');
+
+    const info = document.createElement('div');
+    info.className = 'info';
+    const title = document.createElement('div');
+    title.className = 'title';
+    title.textContent = s.title || s.youtube_url;
+    const meta = document.createElement('div');
+    meta.className = 'meta';
+    meta.textContent = [s.artist, s.language, s.duration ? fmtTime(s.duration) : null].filter(Boolean).join(' · ');
+    info.append(title, meta);
+    if (s.status === 'failed' && s.error) {
+      const err = document.createElement('div');
+      err.className = 'err';
+      err.textContent = s.error.split('\n')[0];
+      info.appendChild(err);
+    }
+    row.appendChild(info);
+
+    if (s.status !== 'ready') {
+      const badge = document.createElement('span');
+      badge.className = 'badge ' + (s.status === 'failed' ? 'failed' : 'busy');
+      badge.textContent = s.status === 'failed' ? 'failed' : s.status + (s.queued ? '…' : '');
+      row.appendChild(badge);
+      if (s.status === 'failed' || !s.queued) {
+        const btn = document.createElement('button');
+        btn.className = 'small-btn';
+        btn.textContent = 'Retry';
+        btn.addEventListener('click', async (e) => {
+          e.stopPropagation();
+          try { await api(`/api/songs/${s.id}/retry`, { method: 'POST' }); } catch (err) { alert(err.message); }
+          loadSongs();
+        });
+        row.appendChild(btn);
+      }
+    } else {
+      row.addEventListener('click', () => playSong(s.id));
+    }
+    return row;
+  }
+
+  function renderSongs() {
+    const q = $('search').value.trim().toLowerCase();
+    const shown = songs.filter(s => !q ||
+      [s.title, s.artist, s.language, s.youtube_url].some(v => v && v.toLowerCase().includes(q)));
+    songListEl.innerHTML = '';
+    if (!shown.length) {
+      const empty = document.createElement('div');
+      empty.className = 'status';
+      empty.textContent = songs.length ? 'No matching songs.' : 'No songs yet — add one with a YouTube link and its lyrics.';
+      songListEl.appendChild(empty);
+      return;
+    }
+    shown.forEach(s => songListEl.appendChild(songRow(s)));
+  }
+
+  async function loadSongs() {
+    try { songs = await api('/api/songs'); }
+    catch (e) { songListEl.textContent = 'Could not reach the server: ' + e.message; return; }
+    renderSongs();
+    clearTimeout(pollTimer);
+    if (songs.some(s => s.queued || BUSY.includes(s.status))) pollTimer = setTimeout(loadSongs, 3000);
+  }
+
+  function showTab(id) {
+    document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === id));
+    document.querySelectorAll('.tab-body').forEach(b => b.classList.toggle('hidden', b.id !== id));
+    if (id === 'singersTab') loadJoinInfo();
+  }
+
+  function openLibrary() { overlay.classList.remove('hidden'); showTab('songsTab'); loadSongs(); }
+
+  document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => showTab(t.dataset.tab)));
+  $('search').addEventListener('input', renderSongs);
+  $('openSetup').addEventListener('click', openLibrary);
+  overlay.addEventListener('click', (e) => { if (e.target === overlay && current) overlay.classList.add('hidden'); });
+
+  $('addForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const status = $('addStatus');
+    $('addBtn').disabled = true;
+    status.textContent = 'Adding…';
+    try {
+      await api('/api/songs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          url: $('urlInput').value, title: $('titleInput').value, artist: $('artistInput').value,
+          language: $('languageInput').value, lyrics: $('lyricsInput').value,
+        }),
+      });
+      e.target.reset();
+      status.textContent = '';
+      showTab('songsTab');
+      loadSongs();
+    } catch (err) {
+      status.textContent = err.message;
+    } finally {
+      $('addBtn').disabled = false;
+    }
+  });
+
+  if (STATIC) {
+    document.querySelector('.tab[data-tab="addTab"]').remove();
+    document.querySelector('.tab[data-tab="singersTab"]').remove();
+    $('micChip').remove();
+    document.querySelector('.panel .sub').textContent = 'Offline copy \u2014 songs are built into this page.';
+  }
+
+  const linked = location.hash.match(/^#song=(\d+)$/);
+  connectStage();
+  openLibrary();
+  if (linked) playSong(linked[1]);
+})();
+</script>
+
+</body>
+</html>

@@ -1,0 +1,880 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Competition · Karaoke Kuimba</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0b0b0f; --bg-soft: #131318; --bg-softer: #1a1a21;
+    --spotlight: #f2b705; --spotlight-dim: rgba(242,183,5,0.18);
+    --text: #f5f5f0; --dim: #85858f; --dimmer: #44444d; --border: #26262d;
+    --good: #7bd88f; --warn: #e8a23a;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: 'Inter', sans-serif; overflow: hidden; }
+  button, input, select { font: inherit; color: inherit; }
+  h1, h2, h3, .serif { font-family: 'Fraunces', serif; font-weight: 600; }
+
+  .glow { position: fixed; top: 45%; left: 50%; width: min(80vw, 1000px); height: 340px; transform: translate(-50%, -50%);
+          background: radial-gradient(ellipse at center, var(--spotlight-dim) 0%, transparent 70%); filter: blur(10px);
+          pointer-events: none; animation: pulse 3.2s ease-in-out infinite; }
+  @keyframes pulse { 0%,100% { opacity: .7; transform: translate(-50%,-50%) scale(1); } 50% { opacity: 1; transform: translate(-50%,-50%) scale(1.05); } }
+
+  .topbar { position: fixed; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: 14px; padding: 14px 4vw; z-index: 10; font-size: 13px; color: var(--dim); }
+  .topbar a { color: var(--dim); text-decoration: none; }
+  .topbar a:hover { color: var(--text); }
+  .topbar .crumb { margin-left: auto; text-transform: uppercase; letter-spacing: .08em; font-size: 11.5px; }
+
+  /* every screen is a full-page view; switching cross-fades */
+  .view { position: fixed; inset: 0; padding: 64px 5vw 40px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+          opacity: 0; transform: scale(.985); pointer-events: none; transition: opacity .55s ease, transform .55s ease; overflow-y: auto; }
+  .view.active { opacity: 1; transform: none; pointer-events: auto; }
+  .view.top { justify-content: flex-start; }
+
+  .btn { background: var(--bg-softer); border: 1px solid var(--border); border-radius: 10px; padding: 10px 18px; cursor: pointer; font-size: 14px; transition: border-color .2s, background .2s; }
+  .btn:hover { border-color: var(--dim); }
+  .btn.primary { background: var(--spotlight); color: #141414; border-color: var(--spotlight); font-weight: 600; }
+  .btn.primary:hover { filter: brightness(1.08); }
+  .btn.ghost { background: transparent; }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .btns { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 22px; }
+
+  .panel { background: var(--bg-soft); border: 1px solid var(--border); border-radius: 16px; padding: 22px 24px; }
+  .muted { color: var(--dim); }
+  .eyebrow { text-transform: uppercase; letter-spacing: .14em; font-size: 12px; color: var(--spotlight); font-weight: 600; }
+  input[type=text] { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; width: 100%; }
+  input[type=text]:focus, select:focus { outline: none; border-color: var(--spotlight); }
+  select { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 7px 8px; }
+
+  /* setup + plan editor */
+  .setup { width: min(640px, 100%); display: flex; flex-direction: column; gap: 18px; }
+  .setup h1 { margin: 0; font-size: clamp(30px, 4.4vw, 46px); text-align: center; }
+  .plan { display: flex; flex-direction: column; gap: 8px; }
+  .plan-row { display: grid; grid-template-columns: 24px 1fr 130px 120px 30px; gap: 8px; align-items: center; }
+  .plan-row .n { color: var(--dim); font-size: 13px; text-align: center; }
+  .plan-row input { padding: 7px 10px; }
+  .plan-row .x { background: none; border: none; color: var(--dim); cursor: pointer; font-size: 18px; }
+  .plan-row .x:hover { color: var(--text); }
+  .hint { font-size: 12.5px; color: var(--dim); line-height: 1.55; }
+
+  /* sign-up */
+  .signup { display: grid; grid-template-columns: minmax(260px, 340px) minmax(300px, 560px); gap: 28px; align-items: start; width: min(960px, 100%); }
+  .qr { background: #fff; border-radius: 14px; padding: 12px; width: 100%; aspect-ratio: 1; }
+  .qr svg { width: 100%; height: 100%; display: block; }
+  .join-url { font-size: 12.5px; color: var(--dim); margin-top: 10px; word-break: break-all; text-align: center; }
+  .title-big { font-size: clamp(32px, 5vw, 56px); margin: 4px 0 4px; text-align: center; }
+  .people { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+  .person { display: flex; align-items: center; gap: 8px; padding: 8px 14px 8px 10px; border-radius: 999px; background: var(--bg-softer); border: 1px solid var(--border); font-size: 15px; animation: popIn .4s ease; }
+  .person .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--dimmer); }
+  .person .dot.on { background: var(--good); box-shadow: 0 0 8px var(--good); }
+  .person .x { background: none; border: none; color: var(--dim); cursor: pointer; padding: 0 0 0 4px; }
+  @keyframes popIn { from { transform: scale(.7); opacity: 0; } to { transform: none; opacity: 1; } }
+  .section-title { font-size: 12px; text-transform: uppercase; letter-spacing: .1em; color: var(--dim); margin: 22px 0 6px; }
+
+  /* picking */
+  .pick-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; width: min(1000px, 100%); margin-top: 26px; }
+  .pick-card { background: var(--bg-soft); border: 1px solid var(--border); border-radius: 14px; padding: 16px 18px; }
+  .pick-card.done { border-color: rgba(123,216,143,.45); }
+  .pick-card h3 { margin: 0 0 8px; font-size: 20px; display: flex; align-items: center; gap: 8px; }
+  .pick-card ol { margin: 0; padding-left: 18px; font-size: 13.5px; color: var(--dim); line-height: 1.6; }
+  .pick-card .none { font-size: 13px; color: var(--dimmer); }
+
+  /* intro / next up / arming */
+  .stage-card { text-align: center; max-width: 900px; }
+  .round-num { font-size: clamp(16px, 2vw, 20px); color: var(--dim); letter-spacing: .2em; text-transform: uppercase; }
+  .round-title { font-size: clamp(48px, 9vw, 108px); line-height: 1.02; margin: 10px 0 16px; }
+  .round-title span { color: var(--spotlight); }
+  .round-desc { font-size: clamp(15px, 1.8vw, 19px); color: var(--dim); max-width: 640px; margin: 0 auto; line-height: 1.55; }
+  .chips { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin: 22px 0 0; }
+  .chip { padding: 8px 16px; border-radius: 999px; font-weight: 600; font-size: clamp(15px, 1.8vw, 20px); border: 1.5px solid currentColor; }
+  .vs { color: var(--dimmer); align-self: center; font-family: 'Fraunces', serif; font-size: 18px; }
+  .song-big { font-size: clamp(34px, 6vw, 72px); margin: 18px 0 6px; line-height: 1.05; }
+  .song-artist { font-size: clamp(16px, 2vw, 22px); color: var(--dim); }
+  .countdown { margin: 30px auto 0; width: 92px; height: 92px; position: relative; }
+  .countdown svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+  .countdown circle { fill: none; stroke-width: 5; }
+  .countdown .bg { stroke: var(--border); }
+  .countdown .fg { stroke: var(--spotlight); stroke-linecap: round; transition: stroke-dashoffset 1s linear; }
+  .countdown .num { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-family: 'Fraunces', serif; font-size: 34px; }
+  .waiting-note { margin-top: 18px; color: var(--warn); font-size: 14px; min-height: 1.2em; }
+  .arm-list { display: flex; flex-direction: column; gap: 10px; margin-top: 26px; align-items: center; }
+  .arm-item { display: flex; align-items: center; gap: 12px; font-size: 18px; }
+  .arm-item .st { font-size: 13px; color: var(--dim); }
+  .arm-item .st.ok { color: var(--good); }
+  .spinner { width: 16px; height: 16px; border: 2px solid var(--border); border-top-color: var(--spotlight); border-radius: 50%; animation: spin .9s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* singing */
+  #vSing { justify-content: center; padding-bottom: 110px; }
+  .sing-head { position: fixed; top: 46px; left: 0; right: 0; text-align: center; font-size: 13px; color: var(--dim); letter-spacing: .06em; }
+  .lyrics { position: relative; width: 100%; max-width: 1000px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: clamp(14px, 2.4vh, 26px); }
+  .line { font-family: 'Fraunces', serif; font-weight: 500; line-height: 1.25; color: var(--dimmer); opacity: .5; transition: all .4s ease; }
+  .line.prev2, .line.next2 { font-size: clamp(14px, 2.1vw, 20px); opacity: .35; }
+  .line.prev1, .line.next1 { font-size: clamp(17px, 2.6vw, 25px); color: var(--dim); opacity: .6; }
+  .line.current { font-size: clamp(30px, 5vw, 52px); font-weight: 600; color: var(--text); opacity: 1; text-shadow: 0 0 28px var(--spotlight-dim); }
+  .line .who { display: block; font-family: 'Inter', sans-serif; font-size: 12px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; margin-bottom: 4px; }
+  .line.current .who { font-size: 15px; }
+  .line .word.sung { color: var(--c, var(--spotlight)); }
+  .sing-foot { position: fixed; left: 0; right: 0; bottom: 0; padding: 14px 5vw 22px; background: linear-gradient(to top, rgba(0,0,0,.6), transparent); }
+  .progress { height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; }
+  .progress div { height: 100%; width: 0; background: var(--spotlight); }
+  .foot-row { display: flex; align-items: center; gap: 12px; margin-top: 10px; font-size: 13px; color: var(--dim); }
+  .foot-row .who-now { font-weight: 600; }
+  .foot-row .spacer { flex: 1; }
+  .foot-row .btn { padding: 6px 12px; font-size: 13px; }
+
+  /* results */
+  .results { width: min(760px, 100%); }
+  .results h1 { text-align: center; font-size: clamp(34px, 5vw, 56px); margin: 6px 0 4px; }
+  .rank-list { display: flex; flex-direction: column; gap: 10px; margin-top: 24px; }
+  .rank-row { display: grid; grid-template-columns: 44px 1fr 2fr 56px 70px; align-items: center; gap: 14px; background: var(--bg-soft);
+              border: 1px solid var(--border); border-radius: 12px; padding: 12px 16px; opacity: 0; transform: translateY(14px); transition: opacity .5s ease, transform .5s ease; }
+  .rank-row.shown { opacity: 1; transform: none; }
+  .rank-row.winner { border-color: var(--spotlight); box-shadow: 0 0 30px var(--spotlight-dim); }
+  .rank-row .pos { font-family: 'Fraunces', serif; font-size: 24px; color: var(--dim); text-align: center; }
+  .rank-row.winner .pos { color: var(--spotlight); }
+  .rank-row .name { font-size: 18px; font-weight: 600; }
+  .bar-track { height: 10px; background: var(--border); border-radius: 5px; overflow: hidden; }
+  .bar-fill { height: 100%; width: 0; background: var(--spotlight); border-radius: 5px; transition: width 1.1s ease; }
+  .rank-row .score { font-family: 'Fraunces', serif; font-size: 22px; text-align: right; }
+  .rank-row .pts { color: var(--good); font-weight: 600; text-align: right; }
+  .table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 15px; }
+  .table td { padding: 8px 10px; border-bottom: 1px solid var(--border); }
+  .table td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .table tr:first-child td { color: var(--spotlight); font-weight: 600; }
+  .judging { text-align: center; margin-top: 26px; }
+  .judging .spinner { width: 34px; height: 34px; border-width: 3px; margin: 0 auto 14px; }
+  .take-list { display: flex; flex-direction: column; gap: 6px; margin: 14px auto 0; max-width: 460px; font-size: 14px; }
+  .take-list div { display: flex; justify-content: space-between; gap: 12px; color: var(--dim); }
+  .take-list .ok { color: var(--good); }
+  .replays { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+  .replay { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--dim); }
+  .replay button { width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--border); background: var(--bg-softer); cursor: pointer; }
+  .replay button.playing { border-color: var(--spotlight); color: var(--spotlight); }
+
+  /* champion */
+  .podium { display: flex; align-items: flex-end; justify-content: center; gap: 16px; margin: 30px 0 10px; }
+  .podium .step { width: min(190px, 26vw); text-align: center; }
+  .podium .block { border-radius: 12px 12px 0 0; background: var(--bg-soft); border: 1px solid var(--border); border-bottom: none;
+                   display: flex; align-items: flex-start; justify-content: center; padding-top: 12px; font-family: 'Fraunces', serif; font-size: 30px; color: var(--dim); }
+  .podium .first .block { height: 170px; border-color: var(--spotlight); color: var(--spotlight); box-shadow: 0 0 40px var(--spotlight-dim); }
+  .podium .second .block { height: 120px; }
+  .podium .third .block { height: 84px; }
+  .podium .pname { font-size: clamp(17px, 2.2vw, 24px); font-weight: 600; margin-bottom: 4px; }
+  .podium .ppts { font-size: 13px; color: var(--dim); margin-bottom: 8px; }
+  .crown { font-size: 40px; animation: bob 2s ease-in-out infinite; }
+  @keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+  .confetti { position: fixed; top: -12px; width: 9px; height: 14px; opacity: .9; pointer-events: none; animation: fall linear forwards; z-index: 5; }
+  @keyframes fall { to { transform: translateY(110vh) rotate(720deg); } }
+
+  .toast { position: fixed; top: 18px; left: 50%; transform: translate(-50%, -20px); opacity: 0; background: var(--bg-soft); border: 1px solid var(--border);
+           border-radius: 10px; padding: 10px 16px; font-size: 13.5px; z-index: 30; transition: opacity .25s, transform .25s; pointer-events: none; max-width: 90vw; text-align: center; }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  @media (max-width: 760px) { .signup { grid-template-columns: 1fr; } .rank-row { grid-template-columns: 34px 1fr 1fr 44px 54px; gap: 8px; } }
+</style>
+</head>
+<body>
+<div class="glow"></div>
+<div class="topbar">
+  <a href="/">← Home</a>
+  <span class="crumb" id="crumb"></span>
+</div>
+
+<!-- no competition yet -->
+<section class="view" id="vSetup">
+  <div class="setup">
+    <div class="eyebrow" style="text-align:center">New competition</div>
+    <h1>Set up the battle</h1>
+    <div class="panel">
+      <label class="hint" for="compName">Name</label>
+      <input type="text" id="compName" maxlength="60" placeholder="Karaoke battle">
+      <div class="section-title">Rounds</div>
+      <div class="plan" id="planSetup"></div>
+      <div class="btns" style="justify-content:flex-start; margin-top:12px">
+        <button class="btn ghost" data-add="solo">+ Solo round</button>
+        <button class="btn ghost" data-add="split">+ Shared-song round</button>
+      </div>
+      <p class="hint" style="margin-top:14px">
+        <b>Solo</b>: each singer takes the stage alone with one of their songs.
+        <b>Shared song</b>: singers pass the mic through one song, each getting their own lines (groups of up to 4).
+        Songs longer than 3 minutes are cut to 3. Each round gives points by placing; most points wins.
+      </p>
+    </div>
+    <div class="btns"><button class="btn primary" id="createBtn">Open sign-up</button></div>
+  </div>
+</section>
+
+<!-- sign-up -->
+<section class="view" id="vSignup">
+  <div class="signup">
+    <div>
+      <div class="qr" id="qr"></div>
+      <div class="join-url" id="joinUrl"></div>
+    </div>
+    <div>
+      <div class="eyebrow">Sign-up is open</div>
+      <h1 class="title-big" style="text-align:left" id="signupName"></h1>
+      <p class="muted" style="margin:0">Scan the code with your phone (same Wi-Fi), enter your name and tap <b>Sign me up</b>.
+        The first time, accept the "not private" warning (Advanced → Proceed).</p>
+      <div class="section-title" id="signedCount">Singers</div>
+      <div class="people" id="signedList"></div>
+      <div class="section-title" id="lurkTitle" style="display:none">On a mic but not signed up</div>
+      <div class="people" id="lurkList"></div>
+      <div class="section-title">Rounds</div>
+      <div class="plan" id="planLive"></div>
+      <div class="btns" style="justify-content:flex-start; margin-top:10px">
+        <button class="btn ghost" data-add-live="solo">+ Solo round</button>
+        <button class="btn ghost" data-add-live="split">+ Shared-song round</button>
+      </div>
+      <div class="btns" style="justify-content:flex-start"><button class="btn primary" id="toPickingBtn">Everyone's in: pick songs →</button></div>
+    </div>
+  </div>
+</section>
+
+<!-- picking -->
+<section class="view top" id="vPicking">
+  <div class="eyebrow" style="margin-top:4vh">Song picking</div>
+  <h1 class="title-big">Pick your songs</h1>
+  <p class="muted" style="text-align:center; margin:0">On your phone, choose up to <span id="maxPicks">3</span> songs you'd like to sing. Shared rounds use the songs most of the group picked.</p>
+  <div class="pick-grid" id="pickGrid"></div>
+  <div class="btns"><button class="btn primary" id="startBtn">Start the battle</button></div>
+  <p class="hint" id="startHint" style="text-align:center"></p>
+</section>
+
+<!-- round intro -->
+<section class="view" id="vIntro">
+  <div class="stage-card">
+    <div class="round-num" id="introNum"></div>
+    <h1 class="round-title" id="introTitle"></h1>
+    <p class="round-desc" id="introDesc"></p>
+    <div class="chips" id="introChips"></div>
+  </div>
+</section>
+
+<!-- next up -->
+<section class="view" id="vNext">
+  <div class="stage-card">
+    <div class="eyebrow" id="nextEyebrow">Up next</div>
+    <div class="chips" id="nextChips"></div>
+    <h1 class="song-big" id="nextSong"></h1>
+    <div class="song-artist" id="nextArtist"></div>
+    <div class="countdown" id="countdown">
+      <svg viewBox="0 0 100 100"><circle class="bg" cx="50" cy="50" r="44"/><circle class="fg" id="cdRing" cx="50" cy="50" r="44" stroke-dasharray="276.5" stroke-dashoffset="0"/></svg>
+      <div class="num" id="cdNum"></div>
+    </div>
+    <div class="waiting-note" id="nextNote"></div>
+    <div class="btns">
+      <button class="btn primary" id="goBtn">Start now</button>
+      <button class="btn" id="holdBtn">Hold</button>
+      <button class="btn ghost" id="skipBtn">Skip this turn</button>
+    </div>
+  </div>
+</section>
+
+<!-- arming the phones -->
+<section class="view" id="vArming">
+  <div class="stage-card">
+    <div class="eyebrow">Get ready</div>
+    <h1 class="song-big" id="armSong"></h1>
+    <p class="round-desc">Phones are starting to record…</p>
+    <div class="arm-list" id="armList"></div>
+    <div class="waiting-note" id="armNote"></div>
+    <div class="btns" id="armBtns" style="display:none">
+      <button class="btn primary" id="armRetry">Try again</button>
+      <button class="btn" id="armSkip">Skip this turn</button>
+    </div>
+  </div>
+</section>
+
+<!-- singing -->
+<section class="view" id="vSing">
+  <div class="sing-head" id="singHead"></div>
+  <div class="lyrics" id="lyrics"></div>
+  <div class="sing-foot">
+    <div class="progress"><div id="progFill"></div></div>
+    <div class="foot-row">
+      <span id="timeLeft"></span>
+      <span class="who-now" id="whoNow"></span>
+      <span class="spacer"></span>
+      <button class="btn" id="pauseBtn">Pause</button>
+      <button class="btn" id="finishBtn" title="End the song here; the take still counts">Finish</button>
+      <button class="btn ghost" id="restartBtn" title="Throw this take away and start the turn again">Restart</button>
+    </div>
+  </div>
+</section>
+
+<!-- between turns -->
+<section class="view" id="vThanks">
+  <div class="stage-card">
+    <h1 class="round-title" id="thanksTitle"></h1>
+    <p class="round-desc" id="thanksText"></p>
+  </div>
+</section>
+
+<!-- round results -->
+<section class="view top" id="vResults">
+  <div class="results">
+    <div class="eyebrow" style="text-align:center; margin-top:2vh" id="resEyebrow"></div>
+    <h1 id="resTitle"></h1>
+    <div id="resBody"></div>
+    <div class="btns" id="resBtns"></div>
+  </div>
+</section>
+
+<!-- champion -->
+<section class="view top" id="vFinal">
+  <div class="results">
+    <div class="eyebrow" style="text-align:center; margin-top:2vh" id="finalEyebrow"></div>
+    <h1 id="finalTitle">Champion</h1>
+    <div class="podium" id="podium"></div>
+    <table class="table" id="finalTable"></table>
+    <div class="section-title">Replays</div>
+    <div class="replays" id="finalReplays"></div>
+    <div class="btns"><button class="btn primary" id="newCompBtn">New competition</button></div>
+  </div>
+</section>
+
+<audio id="audio" preload="auto"></audio>
+<audio id="replayAudio" preload="none"></audio>
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const audio = $('audio'), replayAudio = $('replayAudio');
+  const COLORS = ['#f2b705', '#4fc3f7', '#ff6f91', '#7bd88f', '#b39ddb', '#ffa552'];
+  const DESC = {
+    solo: 'Each singer takes the stage alone. Best score wins the round.',
+    split: 'One song, passed around: sing the lines with your name on them. Only your own lines count.',
+  };
+  const COUNTDOWN = 10, ARM_TIMEOUT = 20000;
+
+  let comp = null, mics = [], creating = false;
+  let introSeen = new Set(JSON.parse(sessionStorage.getItem('kuimbaIntroSeen') || '[]'));
+  let revealed = new Set();
+  let run = null;          // the turn being armed / sung
+  let cd = null;           // countdown {turnId, left, held, timer}
+  let holdView = null;     // a transient view (intro / thanks) that render() must not replace
+  let planDraft = null;
+
+  function esc(t) { const d = document.createElement('div'); d.textContent = t == null ? '' : String(t); return d.innerHTML; }
+  function fmt(s) { s = Math.max(0, Math.round(s || 0)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }
+  function toast(msg, ms = 3800) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), ms); }
+  async function api(path, body) {
+    const opts = body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
+    const res = await fetch(path, opts);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error((data && data.error) || res.statusText);
+    return data;
+  }
+  function show(id) {
+    document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === id));
+  }
+  function currentRound() { return comp && comp.rounds.length ? comp.rounds[comp.rounds.length - 1] : null; }
+  // each singer keeps one colour for the whole competition (sign-up order)
+  function colorOf(_turn, pid) {
+    const i = comp ? comp.players.findIndex(p => p.id === pid) : -1;
+    return COLORS[(i < 0 ? 0 : i) % COLORS.length];
+  }
+  function chipsHtml(players) {
+    return players.map((p, i) => (i ? '<span class="vs">vs</span>' : '') +
+      `<span class="chip" style="color:${colorOf(null, p.id)}">${esc(p.name)}</span>`).join('');
+  }
+  function connected(pid) { return mics.some(m => m.id === pid); }
+
+  // ------------------------------------------------------------ state + routing
+  async function refresh() {
+    try { comp = await api('/api/competition'); } catch (e) { toast(e.message); return; }
+    render();
+  }
+
+  function render() {
+    const r = currentRound();
+    $('crumb').textContent = comp && comp.status !== 'finished' ? `${comp.name}${r ? ` · round ${r.idx + 1} of ${comp.plan.length}` : ''}` : '';
+    if (run || holdView) { if (run && run.phase === 'arming') renderArming(); return; }
+    if (!comp || creating) { stopCountdown(); renderSetup(); return show('vSetup'); }
+    if (comp.status === 'signup') { stopCountdown(); renderSignup(); return show('vSignup'); }
+    if (comp.status === 'picking') { stopCountdown(); renderPicking(); return show('vPicking'); }
+    if (comp.status === 'finished') { stopCountdown(); renderFinal(); return show('vFinal'); }
+    // running
+    const next = r.turns.find(t => t.status === 'pending' || t.status === 'live');
+    if (next) {
+      if (!introSeen.has(r.id)) return playIntro(r);
+      return showNext(r, next);
+    }
+    stopCountdown();
+    renderResults(r);
+    show('vResults');
+  }
+
+  // ------------------------------------------------------------ plan editor
+  function planRows(container, plan, onChange) {
+    container.innerHTML = '';
+    plan.forEach((round, i) => {
+      const row = document.createElement('div');
+      row.className = 'plan-row';
+      row.innerHTML = `<span class="n">${i + 1}</span>
+        <input type="text" maxlength="40" value="${esc(round.title)}" aria-label="Round name">
+        <select aria-label="Round type"><option value="solo">Solo</option><option value="split">Shared song</option></select>
+        <select aria-label="Who sings"><option value="all">Everyone</option><option value="2">Top 2</option><option value="3">Top 3</option><option value="4">Top 4</option></select>
+        <button class="x" title="Remove round" aria-label="Remove round">×</button>`;
+      const [title, kind, who] = [row.querySelector('input'), ...row.querySelectorAll('select')];
+      kind.value = round.kind; who.value = String(round.players);
+      title.addEventListener('change', () => { round.title = title.value; onChange(plan); });
+      kind.addEventListener('change', () => { round.kind = kind.value; onChange(plan); });
+      who.addEventListener('change', () => { round.players = who.value === 'all' ? 'all' : +who.value; onChange(plan); });
+      row.querySelector('.x').addEventListener('click', () => {
+        if (plan.length === 1) return toast('A competition needs at least one round.');
+        plan.splice(i, 1); onChange(plan); planRows(container, plan, onChange);
+      });
+      container.appendChild(row);
+    });
+  }
+  const defaultTitle = (kind) => kind === 'solo' ? 'Solo battles' : 'Pass the mic';
+
+  function renderSetup() {
+    if (!planDraft) planDraft = [
+      { kind: 'solo', players: 'all', title: 'Solo battles' },
+      { kind: 'split', players: 'all', title: 'Pass the mic' },
+      { kind: 'split', players: 2, title: 'The final' }];
+    planRows($('planSetup'), planDraft, () => {});
+  }
+  document.querySelectorAll('[data-add]').forEach(b => b.addEventListener('click', () => {
+    planDraft.push({ kind: b.dataset.add, players: 'all', title: defaultTitle(b.dataset.add) });
+    renderSetup();
+  }));
+  $('createBtn').addEventListener('click', async () => {
+    try {
+      await api('/api/competition', { name: $('compName').value, plan: planDraft });
+      creating = false; introSeen = new Set(); revealed = new Set(); sessionStorage.removeItem('kuimbaIntroSeen');
+      await refresh();
+    } catch (e) { toast(e.message); }
+  });
+
+  // ------------------------------------------------------------ sign-up
+  let joinLoaded = false;
+  async function loadJoin() {
+    try {
+      const info = await api('/api/mics');
+      mics = info.mics || [];
+      if (info.join_url) { $('qr').innerHTML = info.qr_svg; $('joinUrl').textContent = info.join_url.split('#')[0]; }
+      else { $('qr').outerHTML = '<p class="muted">Phone mics are off (server started with --no-mics).</p>'; }
+      joinLoaded = true;
+      render();
+    } catch (e) { toast(e.message); }
+  }
+  async function savePlan(plan) {
+    try { await api('/api/competition/plan', { plan }); } catch (e) { toast(e.message); refresh(); }
+  }
+  function renderSignup() {
+    if (!joinLoaded) loadJoin();
+    $('signupName').textContent = comp.name;
+    $('signedCount').textContent = `Singers (${comp.players.length})`;
+    const signedIds = new Set(comp.players.map(p => p.id));
+    $('signedList').innerHTML = comp.players.length ? comp.players.map(p =>
+      `<span class="person"><span class="dot ${connected(p.id) ? 'on' : ''}"></span>${esc(p.name)}<button class="x" data-remove="${p.id}" title="Remove">×</button></span>`).join('')
+      : '<span class="muted">Nobody yet. Scan the code to be first!</span>';
+    const lurkers = mics.filter(m => !signedIds.has(m.id));
+    $('lurkTitle').style.display = lurkers.length ? '' : 'none';
+    $('lurkList').innerHTML = lurkers.map(m => `<span class="person"><span class="dot on"></span>${esc(m.name)}</span>`).join('');
+    const plan = JSON.parse(JSON.stringify(comp.plan));
+    planRows($('planLive'), plan, savePlan);
+    $('toPickingBtn').disabled = !comp.players.length;
+  }
+  $('signedList').addEventListener('click', async (e) => {
+    const id = e.target.dataset && e.target.dataset.remove;
+    if (!id) return;
+    try { await api('/api/competition/remove', { player_id: +id }); } catch (err) { toast(err.message); }
+  });
+  document.querySelectorAll('[data-add-live]').forEach(b => b.addEventListener('click', () => {
+    const plan = JSON.parse(JSON.stringify(comp.plan));
+    plan.push({ kind: b.dataset.addLive, players: 'all', title: defaultTitle(b.dataset.addLive) });
+    savePlan(plan);
+  }));
+  $('toPickingBtn').addEventListener('click', () => api('/api/competition/advance', {}).catch(e => toast(e.message)));
+
+  // ------------------------------------------------------------ picking
+  function renderPicking() {
+    $('maxPicks').textContent = comp.max_picks;
+    $('pickGrid').innerHTML = comp.players.map(p => `
+      <div class="pick-card ${p.picks.length ? 'done' : ''}">
+        <h3><span class="dot ${connected(p.id) ? 'on' : ''}" style="width:8px;height:8px;border-radius:50%;background:${connected(p.id) ? 'var(--good)' : 'var(--dimmer)'}"></span>${esc(p.name)}</h3>
+        ${p.picks.length ? `<ol>${p.picks.map(s => `<li>${esc(s.title)}${s.artist ? ` <span style="color:var(--dimmer)">· ${esc(s.artist)}</span>` : ''}</li>`).join('')}</ol>`
+          : '<div class="none">still choosing…</div>'}
+      </div>`).join('');
+    const waiting = comp.players.filter(p => !p.picks.length).map(p => p.name);
+    $('startHint').textContent = waiting.length
+      ? `Still choosing: ${waiting.join(', ')}. Anyone without picks gets songs chosen for them.` : 'Everyone has picked. Ready when you are!';
+    if (!comp.songs.length) $('startHint').textContent = 'The library has no ready songs yet: add some first.';
+    $('startBtn').disabled = !comp.songs.length;
+  }
+  $('startBtn').addEventListener('click', () => api('/api/competition/advance', {}).catch(e => toast(e.message)));
+
+  // ------------------------------------------------------------ round intro + up next
+  function playIntro(r) {
+    holdView = 'intro';
+    stopCountdown();
+    $('introNum').textContent = `Round ${r.idx + 1} of ${comp.plan.length}`;
+    const isFinal = r.idx === comp.plan.length - 1 && comp.plan.length > 1;
+    $('introTitle').innerHTML = isFinal && !/final/i.test(r.title) ? `${esc(r.title)} <span>· final</span>` : esc(r.title);
+    $('introDesc').textContent = DESC[r.kind] + (r.turns.length > 1 ? ` ${r.turns.length} songs this round.` : '');
+    const names = r.players.map(id => (comp.players.find(p => p.id === id) || { id, name: '?' }));
+    $('introChips').innerHTML = chipsHtml(names);
+    show('vIntro');
+    introSeen.add(r.id);
+    sessionStorage.setItem('kuimbaIntroSeen', JSON.stringify([...introSeen]));
+    setTimeout(() => { holdView = null; render(); }, 4200);
+  }
+
+  function showNext(r, turn) {
+    const solo = turn.players.length === 1;
+    $('nextEyebrow').textContent = `Round ${r.idx + 1} · ${r.title} · song ${turn.idx + 1} of ${r.turns.length}`;
+    $('nextChips').innerHTML = chipsHtml(turn.players);
+    $('nextSong').textContent = turn.song.title || 'Untitled';
+    const clipLen = turn.clip[1] - turn.clip[0];
+    const cut = turn.song.duration && clipLen < turn.song.duration - 1;
+    $('nextArtist').textContent = [turn.song.artist, `${fmt(clipLen)}${cut ? ' (cut to fit)' : ''}`, solo ? null : 'sing the lines with your name']
+      .filter(Boolean).join(' · ');
+    const missing = turn.players.filter(p => !connected(p.id)).map(p => p.name);
+    $('nextNote').textContent = missing.length ? `Waiting for ${missing.join(' and ')}'s phone to connect…` : '';
+    show('vNext');
+    if (!cd || cd.turnId !== turn.id) {
+      stopCountdown();
+      cd = { turnId: turn.id, left: COUNTDOWN, held: false, timer: setInterval(countdownTick, 1000) };
+    }
+    drawCountdown();
+  }
+  function drawCountdown() {
+    if (!cd) return;
+    $('cdNum').textContent = cd.held ? '❚❚' : cd.left;
+    $('cdRing').style.strokeDashoffset = String(276.5 * (1 - cd.left / COUNTDOWN));
+    $('holdBtn').textContent = cd.held ? 'Resume countdown' : 'Hold';
+  }
+  function countdownTick() {
+    const r = currentRound(); const turn = r && r.turns.find(t => t.id === cd.turnId);
+    if (!turn) return stopCountdown();
+    const ready = turn.players.every(p => connected(p.id));
+    if (!cd.held && ready) cd.left -= 1;
+    drawCountdown();
+    if (cd.left <= 0) { stopCountdown(); startTurn(turn); }
+  }
+  function stopCountdown() { if (cd) clearInterval(cd.timer); cd = null; }
+  $('goBtn').addEventListener('click', () => {
+    const r = currentRound(); const turn = r && r.turns.find(t => cd && t.id === cd.turnId);
+    if (turn) { stopCountdown(); startTurn(turn); }
+  });
+  $('holdBtn').addEventListener('click', () => { if (cd) { cd.held = !cd.held; drawCountdown(); } });
+  $('skipBtn').addEventListener('click', async () => {
+    if (!cd) return;
+    const id = cd.turnId; stopCountdown();
+    try { await api(`/api/competition/turns/${id}/skip`, {}); } catch (e) { toast(e.message); }
+  });
+
+  // ------------------------------------------------------------ a turn
+  function parseLines(text) {   // same line numbering as the server (kuimba.lrc.parse_enhanced_lrc)
+    const tag = /<(\d+):(\d+(?:\.\d+)?)>/g, out = [];
+    for (const raw of (text || '').split('\n')) {
+      const body = raw.trim().replace(/^\[[^\]]*\]/, '');
+      const parts = body.split(tag);
+      const words = [];
+      for (let i = 1; i + 2 < parts.length + 1; i += 3) {
+        const t = parseInt(parts[i], 10) * 60 + parseFloat(parts[i + 1]);
+        const w = (parts[i + 2] || '').trim();
+        if (w) words.push({ time: t, text: w });
+        else if (words.length) words[words.length - 1].end = t;
+      }
+      if (words.length) out.push({ time: words[0].time, end: words[words.length - 1].end || words[words.length - 1].time, words });
+    }
+    return out;
+  }
+
+  async function startTurn(turn) {
+    if (run) return;
+    stopCountdown();
+    let song;
+    try { song = await api(`/api/songs/${turn.song.id}`); } catch (e) { return toast(e.message); }
+    const all = parseLines(song.timed_lyrics);
+    const owner = {};
+    for (const [pid, idxs] of Object.entries(turn.parts || {})) for (const i of idxs) owner[i] = +pid;
+    const lines = all.map((l, i) => ({ ...l, idx: i, owner: turn.players.length === 1 ? turn.players[0].id : owner[i] }))
+      .filter(l => l.time >= turn.clip[0] - 0.05 && l.end <= turn.clip[1] + 0.05);
+    run = { turn, song, lines, perfIds: [], ready: new Set(), phase: 'arming', current: -2, words: [], paused: false };
+    $('armSong').textContent = turn.song.title;
+    $('armNote').textContent = ''; $('armBtns').style.display = 'none';
+    renderArming(); show('vArming');
+    audio.src = `/media/${turn.song.id}/instrumental`; audio.load();
+    try {
+      const out = await api(`/api/competition/turns/${turn.id}/start`, {});
+      run.perfIds = out.performances;
+    } catch (e) { run = null; toast(e.message); return refresh(); }
+    run.armTimer = setTimeout(armFailed, ARM_TIMEOUT);
+  }
+  function perfPlayer(perfId) { const i = run.perfIds.indexOf(perfId); return i < 0 ? null : run.turn.players[i]; }
+  function renderArming() {
+    $('armList').innerHTML = run.turn.players.map((p, i) => {
+      const ok = run.ready.has(run.perfIds[i]);
+      return `<div class="arm-item"><span style="color:${colorOf(run.turn, p.id)}; font-weight:600">${esc(p.name)}</span>
+        ${ok ? '<span class="st ok">● recording</span>' : '<span class="spinner"></span><span class="st">waiting for the phone</span>'}</div>`;
+    }).join('');
+  }
+  function armFailed(msg) {
+    if (!run || run.phase !== 'arming') return;
+    const missing = run.turn.players.filter((p, i) => !run.ready.has(run.perfIds[i])).map(p => p.name);
+    $('armNote').textContent = msg || `${missing.join(' and ')}'s phone didn't answer. Is the mic page open and awake?`;
+    $('armBtns').style.display = '';
+  }
+  async function abandonRun() {
+    if (!run) return;
+    clearTimeout(run.armTimer);
+    const r = run; run = null;
+    audio.pause();
+    await Promise.all(r.perfIds.map(id => api(`/api/performances/${id}/stage`, { event: 'cancelled' }).catch(() => {})));
+    await api(`/api/competition/turns/${r.turn.id}/done`, { how: 'cancelled' }).catch(() => {});
+    return r.turn;
+  }
+  $('armRetry').addEventListener('click', async () => { const t = await abandonRun(); if (t) startTurn(t); });
+  $('armSkip').addEventListener('click', async () => {
+    const t = await abandonRun();
+    if (t) await api(`/api/competition/turns/${t.id}/skip`, {}).catch(e => toast(e.message));
+    refresh();
+  });
+
+  function stageAll(event, extra) {
+    return Promise.all(run.perfIds.map(id => api(`/api/performances/${id}/stage`, { event, ...(extra || {}) })
+      .catch(e => toast(e.message))));
+  }
+
+  async function beginPlayback() {
+    clearTimeout(run.armTimer);
+    run.phase = 'singing';
+    const r = currentRound();
+    $('singHead').textContent = `ROUND ${r.idx + 1} · ${r.title.toUpperCase()} · ${run.turn.song.title}`;
+    show('vSing');
+    if (audio.readyState < 1) await new Promise(res => audio.addEventListener('loadedmetadata', res, { once: true }));
+    audio.currentTime = run.turn.clip[0];
+    audio.volume = run.turn.clip[0] > 0.5 ? 0 : 1;
+    try { await audio.play(); } catch (e) { toast('Could not start the music: ' + e.message); }
+    await stageAll('playing', { position: audio.currentTime, track: 'instrumental' });
+    $('pauseBtn').textContent = 'Pause';
+    requestAnimationFrame(tick);
+  }
+
+  function renderLyrics() {
+    const el = $('lyrics'); el.innerHTML = ''; run.words = [];
+    const classes = ['prev2', 'prev1', 'current', 'next1', 'next2'];
+    const shared = run.turn.players.length > 1;
+    [-2, -1, 0, 1, 2].forEach((off, k) => {
+      const idx = (run.current < 0 ? -1 : run.current) + off;
+      const line = run.lines[idx];
+      const div = document.createElement('div');
+      div.className = 'line ' + classes[k];
+      if (line) {
+        const color = line.owner != null ? colorOf(run.turn, line.owner) : 'var(--spotlight)';
+        const prev = run.lines[idx - 1];
+        if (shared && line.owner != null && (off === 0 || (off === 1 && (!prev || prev.owner !== line.owner)) || (off === 1 && run.current < 0))) {
+          const who = document.createElement('span');
+          who.className = 'who'; who.style.color = color;
+          const p = run.turn.players.find(pl => pl.id === line.owner);
+          who.textContent = (off === 1 && run.current >= 0 ? 'next: ' : '') + (p ? p.name : '');
+          div.appendChild(who);
+        }
+        if (off === 0) {
+          div.style.setProperty('--c', color);
+          line.words.forEach((w, j) => {
+            const s = document.createElement('span'); s.className = 'word'; s.textContent = w.text;
+            div.appendChild(s); if (j < line.words.length - 1) div.appendChild(document.createTextNode(' '));
+            run.words.push({ span: s, time: w.time });
+          });
+        } else {
+          div.appendChild(document.createTextNode(line.words.map(w => w.text).join(' ')));
+          if (shared && line.owner != null) div.style.color = color;
+        }
+      }
+      el.appendChild(div);
+    });
+    const cur = run.lines[run.current] || run.lines[0];
+    const p = cur && run.turn.players.find(pl => pl.id === cur.owner);
+    $('whoNow').textContent = shared && p ? `${run.current < 0 ? 'First up' : 'Singing'}: ${p.name}` : '';
+    $('whoNow').style.color = p ? colorOf(run.turn, p.id) : '';
+  }
+
+  function tick() {
+    if (!run || run.phase !== 'singing') return;
+    const t = audio.currentTime, [a, b] = run.turn.clip;
+    let idx = -1;
+    for (let i = 0; i < run.lines.length && run.lines[i].time <= t; i++) idx = i;
+    if (idx !== run.current) { run.current = idx; renderLyrics(); }
+    for (const w of run.words) w.span.classList.toggle('sung', w.time <= t);
+    // fade in when starting mid-song, fade out when cutting the song short
+    let vol = 1;
+    if (a > 0.5) vol = Math.min(vol, (t - a) / 1.5);
+    const cutShort = run.song.duration && b < run.song.duration - 0.5;
+    if (cutShort) vol = Math.min(vol, (b - t) / 2.5);
+    audio.volume = Math.max(0, Math.min(1, vol));
+    $('progFill').style.width = `${Math.min(100, 100 * (t - a) / (b - a))}%`;
+    $('timeLeft').textContent = `-${fmt(b - t)}`;
+    if (t >= b - 0.02) return finishTurn();
+    requestAnimationFrame(tick);
+  }
+  audio.addEventListener('ended', () => { if (run && run.phase === 'singing') finishTurn(); });
+
+  async function finishTurn() {
+    if (!run || run.phase !== 'singing') return;
+    run.phase = 'ending';
+    const r = run; const position = audio.currentTime;
+    audio.pause();
+    await stageAll('ended', { position });
+    await api(`/api/competition/turns/${r.turn.id}/done`, { how: 'ended' }).catch(e => toast(e.message));
+    run = null;
+    holdView = 'thanks';
+    const names = r.turn.players.map(p => p.name);
+    $('thanksTitle').textContent = names.length === 1 ? `Nice one, ${names[0]}!` : 'What a team!';
+    $('thanksText').textContent = names.length === 1 ? 'Your take is with the judges.' : `${names.join(', ')}: your takes are with the judges.`;
+    show('vThanks');
+    setTimeout(() => { holdView = null; refresh(); }, 3200);
+  }
+  $('finishBtn').addEventListener('click', finishTurn);
+  $('pauseBtn').addEventListener('click', async () => {
+    if (!run || run.phase !== 'singing') return;
+    if (!run.paused) { run.paused = true; audio.pause(); $('pauseBtn').textContent = 'Resume'; await stageAll('paused', { position: audio.currentTime }); }
+    else { run.paused = false; await audio.play(); $('pauseBtn').textContent = 'Pause'; await stageAll('resumed', { position: audio.currentTime }); requestAnimationFrame(tick); }
+  });
+  $('restartBtn').addEventListener('click', async () => {
+    if (!run || !confirm('Throw this take away and start the song again?')) return;
+    const t = await abandonRun(); if (t) { await refresh(); startTurn(t); }
+  });
+
+  // ------------------------------------------------------------ results
+  function projectedStandings(r) {
+    const table = comp.standings.map(s => ({ ...s }));
+    if (r && r.status !== 'done') for (const res of r.results) {
+      const row = table.find(s => s.player_id === res.player_id);
+      if (row) { row.points += res.points; row.total_score = Math.round((row.total_score + res.score) * 10) / 10; }
+    }
+    return table.sort((x, y) => y.points - x.points || y.total_score - x.total_score);
+  }
+  function standingsHtml(rows) {
+    return `<table class="table">${rows.map((s, i) => `<tr><td>${i + 1}</td><td>${esc(s.name)}</td>
+      <td class="num">${s.points} pts</td><td class="num muted">${s.total_score}</td></tr>`).join('')}</table>`;
+  }
+  function replaysHtml(rounds) {
+    const items = [];
+    for (const r of rounds) for (const t of r.turns) if (t.replay)
+      items.push(`<div class="replay"><button data-replay="${t.id}" aria-label="Play replay">▶</button>
+        <span><b style="color:var(--text)">${esc(t.players.map(p => p.name).join(' · '))}</b> · ${esc(t.song.title)}${rounds.length > 1 ? ` · round ${r.idx + 1}` : ''}</span></div>`);
+    return items.join('') || '<span class="muted">Replays appear once a song is scored.</span>';
+  }
+  document.addEventListener('click', (e) => {
+    const id = e.target.dataset && e.target.dataset.replay;
+    if (!id) return;
+    const playing = e.target.classList.contains('playing');
+    document.querySelectorAll('[data-replay]').forEach(b => { b.classList.remove('playing'); b.textContent = '▶'; });
+    replayAudio.pause();
+    if (!playing) { replayAudio.src = `/media/turn/${id}`; replayAudio.play(); e.target.classList.add('playing'); e.target.textContent = '❚❚'; }
+  });
+  replayAudio.addEventListener('ended', () => document.querySelectorAll('[data-replay]').forEach(b => { b.classList.remove('playing'); b.textContent = '▶'; }));
+
+  function renderResults(r) {
+    const last = r.idx === comp.plan.length - 1;
+    $('resEyebrow').textContent = `Round ${r.idx + 1} of ${comp.plan.length}`;
+    $('resTitle').textContent = `${r.title}: results`;
+    const btns = $('resBtns');
+    if (r.scores_pending > 0 && r.status !== 'done') {
+      const takes = [];
+      for (const t of r.turns) for (const p of t.performances) {
+        const who = t.players.find(pl => pl.id === p.player_id);
+        const st = p.status === 'scored' ? `<span class="ok">${Math.round(p.total)}</span>` : p.settled ? 'no score' : ({ scoring: 'scoring…', submitted: 'in the queue', uploading: 'uploading…', recording: 'still uploading' }[p.status] || p.status);
+        takes.push(`<div><span>${esc(who ? who.name : '?')} · ${esc(t.song.title)}</span><span>${p.status === 'scored' ? 'scored' : st}</span></div>`);
+      }
+      $('resBody').innerHTML = `<div class="judging"><div class="spinner"></div>
+        <div class="serif" style="font-size:22px">The judges are listening…</div>
+        <div class="muted" style="margin-top:6px">${r.scores_pending} take${r.scores_pending > 1 ? 's' : ''} left to score (a few minutes each on this laptop)</div>
+        <div class="take-list">${takes.join('')}</div></div>
+        <div class="section-title">Standings so far</div>${standingsHtml(comp.standings)}`;
+      btns.innerHTML = '<button class="btn ghost" id="settleBtn">Don\'t wait: missing scores count as 0</button>';
+      $('settleBtn').onclick = () => confirm('Close this round now? Takes still being scored will count as 0.') &&
+        api('/api/competition/settle', {}).catch(e => toast(e.message));
+      return;
+    }
+    const res = r.results;
+    const already = revealed.has(r.id);
+    $('resBody').innerHTML = `<div class="rank-list">${res.map((x, i) => `
+      <div class="rank-row ${x.rank === 1 && x.score > 0 ? 'winner' : ''}" data-order="${res.length - 1 - i}">
+        <span class="pos">${x.rank === 1 && x.score > 0 ? '👑' : x.rank}</span><span class="name">${esc(x.name)}</span>
+        <div class="bar-track"><div class="bar-fill" data-w="${x.score}"></div></div>
+        <span class="score">${Math.round(x.score)}</span><span class="pts">+${x.points}</span></div>`).join('')}</div>
+      <div id="afterReveal" style="opacity:0; transition:opacity .6s ease">
+        <div class="section-title">Standings</div>${standingsHtml(projectedStandings(r))}
+        <div class="section-title">Replays</div><div class="replays">${replaysHtml([r])}</div></div>`;
+    const rows = [...document.querySelectorAll('#resBody .rank-row')].sort((x, y) => x.dataset.order - y.dataset.order);
+    const step = already ? 0 : 900;
+    rows.forEach((row, k) => setTimeout(() => {
+      row.classList.add('shown');
+      const f = row.querySelector('.bar-fill'); requestAnimationFrame(() => { f.style.width = f.dataset.w + '%'; });
+    }, 300 + k * step));
+    setTimeout(() => { const a = $('afterReveal'); if (a) a.style.opacity = 1; }, 400 + rows.length * step + (already ? 0 : 600));
+    if (!already && res.length && res[0].score > 0) setTimeout(() => confetti(60), 300 + (rows.length - 1) * step + 400);
+    revealed.add(r.id);
+    btns.innerHTML = `<button class="btn primary" id="advanceBtn">${last ? 'Crown the champion' : 'Next round →'}</button>`;
+    $('advanceBtn').onclick = () => api('/api/competition/advance', {}).catch(e => toast(e.message));
+  }
+
+  function renderFinal() {
+    const rows = comp.standings;
+    $('finalEyebrow').textContent = comp.name;
+    $('finalTitle').textContent = rows.length ? `${rows[0].name} wins!` : 'Finished';
+    const order = [[1, 'second'], [0, 'first'], [2, 'third']];
+    $('podium').innerHTML = order.filter(([i]) => rows[i]).map(([i, cls]) => `
+      <div class="step ${cls}">${i === 0 ? '<div class="crown">👑</div>' : ''}
+        <div class="pname">${esc(rows[i].name)}</div><div class="ppts">${rows[i].points} pts · ${rows[i].total_score}</div>
+        <div class="block">${i + 1}</div></div>`).join('');
+    $('finalTable').innerHTML = rows.map((s, i) => `<tr><td>${i + 1}</td><td>${esc(s.name)}</td><td class="num">${s.points} pts</td><td class="num muted">${s.total_score}</td></tr>`).join('');
+    $('finalReplays').innerHTML = replaysHtml(comp.rounds);
+    if (!revealed.has('final')) { revealed.add('final'); confetti(140); }
+  }
+  $('newCompBtn').addEventListener('click', () => { creating = true; planDraft = null; render(); });
+
+  function confetti(n) {
+    for (let i = 0; i < n; i++) {
+      const c = document.createElement('div');
+      c.className = 'confetti';
+      c.style.left = Math.random() * 100 + 'vw';
+      c.style.background = COLORS[i % COLORS.length];
+      c.style.animationDuration = 2.4 + Math.random() * 2.2 + 's';
+      c.style.animationDelay = Math.random() * 0.8 + 's';
+      document.body.appendChild(c);
+      setTimeout(() => c.remove(), 6000);
+    }
+  }
+
+  // ------------------------------------------------------------ live events
+  function onEvent(ev) {
+    if (ev.type === 'hello' || ev.type === 'mics') {
+      mics = ev.mics || [];
+      if (!run && !holdView) render();
+      else if (cd) drawCountdown();
+    } else if (ev.type === 'competition') {
+      refresh();
+    } else if (ev.type === 'mic-recording' && run && run.phase === 'arming' && run.perfIds.includes(ev.performance)) {
+      run.ready.add(ev.performance);
+      renderArming();
+      if (run.perfIds.every(id => run.ready.has(id))) beginPlayback();
+    } else if (ev.type === 'mic-error' && run && run.perfIds.includes(ev.performance)) {
+      const p = perfPlayer(ev.performance);
+      if (run.phase === 'arming') armFailed(`${p ? p.name : 'A'} phone: ${ev.message || 'microphone problem'}`);
+      else toast(`${p ? p.name + "'s" : 'A'} phone: ${ev.message || 'microphone problem'}`, 6000);
+    } else if (ev.type === 'scored' || ev.type === 'score-failed') {
+      refresh();
+    }
+  }
+  const es = new EventSource('/api/events?role=stage');
+  es.onmessage = (e) => onEvent(JSON.parse(e.data));
+  refresh();
+})();
+</script>
+</body>
+</html>

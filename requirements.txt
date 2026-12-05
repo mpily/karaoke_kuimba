@@ -1,0 +1,13 @@
+# pipeline
+yt-dlp[default]   # includes the YouTube challenge solver (yt-dlp-ejs)
+deno             # JS runtime yt-dlp needs for YouTube
+demucs
+torch
+torchaudio
+soundfile
+numpy
+lrclibapi
+qrcode            # join QR code for phone mics
+# scoring
+librosa
+scipy
